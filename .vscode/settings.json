@@ -1,0 +1,25 @@
+{
+    "files.associations": {
+        "tft_espi_esp32_s3.c": "cpp",
+        "*.tcc": "cpp",
+        "ina.h": "c",
+        "wire.h": "c",
+        "ina226_we.h": "c",
+        "ui.h": "c",
+        "array": "c",
+        "deque": "c",
+        "string": "c",
+        "unordered_map": "c",
+        "unordered_set": "c",
+        "vector": "c",
+        "string_view": "c",
+        "initializer_list": "c",
+        "functional": "c"
+    },
+    "cmake.sourceDirectory": "D:/Users/22425/Downloads/Motrix Download/exlinkgaiv1.03/exlinkgai/Exlinkcode/lib/Arduino-CST816T-Library",
+    "idf.adapterTargetName": "esp32s3",
+    "idf.openOcdConfigs": [
+        "board/esp32s3-bridge.cfg"
+    ],
+    "cmake.ignoreCMakeListsMissing": true
+}
