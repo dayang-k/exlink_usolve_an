@@ -696,6 +696,7 @@ void TFT_eSPI::init(uint8_t tc)
   // This loads the driver specific initialisation code  <<<<<<<<<<<<<<<<<<<<< ADD NEW DRIVERS TO THE LIST HERE <<<<<<<<<<<<<<<<<<<<<<<
 #if   defined (ILI9341_DRIVER) || defined(ILI9341_2_DRIVER) || defined (ILI9342_DRIVER)
     #include "TFT_Drivers/ILI9341_Init.h"
+    #include "TFT_Drivers/ST7789_Init.h"
 
 #elif defined (ST7735_DRIVER)
     tabcolor = tc;

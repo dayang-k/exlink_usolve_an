@@ -157,7 +157,9 @@
 // Load the right driver definition - do not tinker here !
 #if   defined (ILI9341_DRIVER) || defined(ILI9341_2_DRIVER) || defined (ILI9342_DRIVER)
      #include <TFT_Drivers/ILI9341_Defines.h>
-     #define  TFT_DRIVER 0x9341
+     // #define  TFT_DRIVER 0x9341
+     #include "TFT_Drivers/ST7789_Defines.h"
+     #define TFT_DRIVER 0x7789
 #elif defined (ST7735_DRIVER)
      #include <TFT_Drivers/ST7735_Defines.h>
      #define  TFT_DRIVER 0x7735
