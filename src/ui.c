@@ -13,8 +13,6 @@ lv_style_t style_rect;
 
 extern double v, a, w;
 
-int btn_num = 10;
-
 void update_label_timer1(lv_timer_t *timer)
 {
     lv_obj_t *voltmeter_label1 = (lv_obj_t *)timer->user_data;
@@ -95,12 +93,12 @@ void update_slider_timer(lv_timer_t *timer)
     }
     float volt = analogRead(2);
     float bat = volt / 4095 * 6.6;
-    if (bat >= 4)
+    if (bat >= 3.95)
     {
         lv_obj_set_pos(bat_label, 260, 196);
         lv_label_set_text(bat_label, LV_SYMBOL_CHARGE);
     }
-    if (bat < 4 && bat >= 3.7)
+    if (bat < 3.95 && bat >= 3.7)
     {
         lv_obj_set_pos(bat_label, 251, 196);
         lv_label_set_text(bat_label, LV_SYMBOL_BATTERY_FULL);
@@ -331,6 +329,7 @@ void ui_Screen1_screen_init(void) // 创建主界面
     lv_obj_add_style(btn6, &style_rect, 0); // 将样式应用到矩形上
     lv_obj_add_style(btn6, &focused_style, LV_STATE_FOCUSED);
     lv_obj_add_event_cb(btn6, btn6_event_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(btn6, btn6_event_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *btn6_label = lv_label_create(btn6);
     lv_obj_align(btn6_label, LV_ALIGN_OUT_RIGHT_MID, 0, 18);
     lv_label_set_text(btn6_label, "Voltmeter");
@@ -451,15 +450,11 @@ void ui_Screen1_screen_init(void) // 创建主界面
     lv_group_add_obj(group, btn8);
     lv_group_add_obj(group, btn9);
     lv_group_add_obj(group, btn10);
-
-    lv_obj_t *button[10] = {btn10,btn9,btn8,btn7,btn6,btn5,btn4,btn3,btn2,btn1};
-    lv_group_focus_obj(button[btn_num - 1]);
-    lv_slider_set_value(slider,btn_num,LV_ANIM_OFF);
 }
 
 void pinmap_init(void)
 {
-    btn_num = 10;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -870,7 +865,6 @@ void pinmap_init(void)
 
 void power_init(void)
 {
-    btn_num = 9;
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
@@ -1008,7 +1002,7 @@ void power_init(void)
     lv_obj_t *V11_label = lv_label_create(V11);
     lv_obj_set_style_text_color(V11_label, lv_color_hex(0xFFD700), 0);
     lv_obj_align(V11_label, LV_ALIGN_CENTER, 0, 0);
-    lv_label_set_text(V11_label, "9V");
+    lv_label_set_text(V11_label, "11V");
     lv_obj_set_style_text_font(V11_label, &lv_font_montserrat_20, 0);
 
     lv_obj_t *V5 = lv_btn_create(lv_scr_act());
@@ -1089,7 +1083,7 @@ void power_init(void)
 
 void pwm_init(void)
 {
-    btn_num = 8;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1144,7 +1138,6 @@ void pwm_init(void)
     lv_textarea_set_one_line(fre, true);                                   /* 设置单行模式 */
     lv_obj_set_size(fre, 100, 45);
     lv_obj_set_pos(fre, 92, 10);
-    lv_obj_add_event_cb(fre, fre_event_cb, LV_EVENT_VALUE_CHANGED, NULL); //增加输入限制
 
     duty = lv_textarea_create(lv_scr_act()); /* 创建文本框 */
     lv_textarea_set_placeholder_text(duty, "0-100");
@@ -1152,10 +1145,9 @@ void pwm_init(void)
     lv_textarea_set_one_line(duty, true);                                   /* 设置单行模式 */
     lv_obj_set_size(duty, 100, 45);
     lv_obj_set_pos(duty, 92, 60);
-    lv_obj_add_event_cb(duty, duty_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
 
     lv_obj_t *fre_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
-    lv_label_set_text(fre_label1, "#FFD700 FREQ#");        // 设置文本内容
+    lv_label_set_text(fre_label1, "#FFD700 FRE#");        // 设置文本内容
     lv_obj_set_style_text_font(fre_label1, &lv_font_montserrat_20, 0);
     lv_obj_set_pos(fre_label1, 30, 20);
     lv_label_set_recolor(fre_label1, true);
@@ -1206,13 +1198,13 @@ void pwm_init(void)
     lv_obj_t *pwm_btn_label = lv_label_create(pwm_btn);
     lv_obj_set_style_text_color(pwm_btn_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_align(pwm_btn_label, LV_ALIGN_CENTER, 0, 0);
-    lv_label_set_text(pwm_btn_label, "SET");
+    lv_label_set_text(pwm_btn_label, "OPEN");
     lv_obj_set_style_text_font(pwm_btn_label, &lv_font_montserrat_20, 0);
 }
 
 void uarthelper_init(void)
 {
-    btn_num = 7;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1292,7 +1284,8 @@ void uarthelper_init(void)
     uart_list = lv_dropdown_create(lv_scr_act());
     lv_obj_set_size(uart_list, 105, 40);
     lv_obj_set_pos(uart_list, 190, 30);
-    lv_dropdown_set_options(uart_list, "1200");
+    lv_dropdown_set_options(uart_list, "");
+    lv_dropdown_add_option(uart_list, "1200", 0);
     lv_dropdown_add_option(uart_list, "2400", 1);
     lv_dropdown_add_option(uart_list, "4800", 2);
     lv_dropdown_add_option(uart_list, "9600", 3);
@@ -1303,7 +1296,7 @@ void uarthelper_init(void)
     lv_dropdown_add_option(uart_list, "128000", 8);
     lv_dropdown_add_option(uart_list, "230400", 9);
     lv_dropdown_add_option(uart_list, "256000", 10);
-    lv_dropdown_add_option(uart_list, "468000", 11);
+    lv_dropdown_add_option(uart_list, "460800", 11);
     lv_dropdown_add_option(uart_list, "921600", 12);
     lv_dropdown_set_selected(uart_list, 7);
 
@@ -1327,7 +1320,7 @@ void uarthelper_init(void)
 
 void i2c_init(void)
 {
-    btn_num = 6;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1417,7 +1410,7 @@ void i2c_init(void)
 
 void voltmeter_init(void)
 {
-    btn_num = 5;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
@@ -1489,7 +1482,7 @@ void voltmeter_init(void)
 
 void DSO_init(void)
 {
-    btn_num = 4;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1594,7 +1587,7 @@ void DSO_init(void)
 
 void wirelessuart_init(void)
 {
-    btn_num = 3;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1670,7 +1663,8 @@ void wirelessuart_init(void)
     wireless_uart_list = lv_dropdown_create(lv_scr_act());
     lv_obj_set_size(wireless_uart_list, 105, 40);
     lv_obj_set_pos(wireless_uart_list, 190, 30);
-    lv_dropdown_set_options(wireless_uart_list, "1200");
+    lv_dropdown_set_options(wireless_uart_list, "");
+    lv_dropdown_add_option(wireless_uart_list, "1200", 0);
     lv_dropdown_add_option(wireless_uart_list, "2400", 1);
     lv_dropdown_add_option(wireless_uart_list, "4800", 2);
     lv_dropdown_add_option(wireless_uart_list, "9600", 3);
@@ -1681,7 +1675,7 @@ void wirelessuart_init(void)
     lv_dropdown_add_option(wireless_uart_list, "128000", 8);
     lv_dropdown_add_option(wireless_uart_list, "230400", 9);
     lv_dropdown_add_option(wireless_uart_list, "256000", 10);
-    lv_dropdown_add_option(wireless_uart_list, "468000", 11);
+    lv_dropdown_add_option(wireless_uart_list, "460800", 11);
     lv_dropdown_add_option(wireless_uart_list, "921600", 12);
     lv_dropdown_set_selected(wireless_uart_list, 7);
 
@@ -1710,7 +1704,7 @@ void wirelessuart_init(void)
 
 void FREcount_init(void)
 {
-    btn_num = 2;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1777,7 +1771,7 @@ void FREcount_init(void)
 
 void readme_init(void)
 {
-    btn_num = 1;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);

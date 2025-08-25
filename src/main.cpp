@@ -25,7 +25,7 @@
 #define LEFT_PIN 39
 #define PUSH_PIN 40
 #define PCNT_UNIT PCNT_UNIT_0                                         // 使用PCNT单元0
-#define LONG_PRESS_THRESHOLD 200                                      // 定义长按时间阈值
+#define LONG_PRESS_THRESHOLD 300                                      // 定义长按时间阈值
 #define SHORT_PRESS_THRESHOLD 10                                      // 定义短按时间阈值
 #define SERVICE_UUID "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"           // 服务UUID
 #define CHARACTERISTIC_UUID_RX "6E400002-B5A3-F393-E0A9-E50E24DCCA9E" // 接收特征UUID
@@ -42,11 +42,6 @@ int16_t count = 0;
 unsigned long previousMillis = 0; // 记录上次读取计数的时间
 
 const long interval = 125; // 设置脉冲读取间隔为125毫秒
-
-unsigned long buzzer_start_time = 0;
-unsigned long buzzer_end_time = 0;
-bool buzzer_active = false;
-const uint32_t buzzer_duration = 100; // 响 100ms
 
 INA_Class INA;
 int8_t request_index = 0;
@@ -74,7 +69,7 @@ int pwm_Duty = 0;
 int new_pwm_Freq = 0;
 int new_pwm_Duty = 0;
 
-int mcp4107_value = 0x7E;
+int mcp4107_value;
 long currentBaudRate = 115200; // 定义初始波特率
 lv_indev_t *indev_keypad;
 byte error, address;
@@ -118,11 +113,10 @@ class MyCallbacks : public BLECharacteristicCallbacks // BLE接收回调函数
     if (rxValue.length() > 0)
     {
 
-      //for (int i = 0; i < rxValue.length(); i++)
-      //{
-      Serial.print(rxValue.c_str());
-      //}
-      Serial.print("\n");
+      for (int i = 0; i < rxValue.length(); i++)
+      {
+        Serial.println(rxValue[i]);
+      }
     }
   }
 };
@@ -130,40 +124,42 @@ class MyCallbacks : public BLECharacteristicCallbacks // BLE接收回调函数
 void mcp4017_init() // 数字电位器初始化
 {
   Wire.beginTransmission(0x2F);
-  Wire.write(mcp4107_value);
+  Wire.write(0x56);
   Wire.endTransmission();
 }
 
 void mcp4017_task() // 数字电位器任务
 {
-  if (mcp4107_flag == 1) //9V
+  if (mcp4107_flag == 1)
   {
     Wire.beginTransmission(0x2F);
-    mcp4107_value = 0x12;
+    mcp4107_value = 0x10;
     Wire.write(mcp4107_value);
     Wire.endTransmission();
   }
-  if (mcp4107_flag == 2) //5V
+  if (mcp4107_flag == 2)
   {
     Wire.beginTransmission(0x2F);
-    mcp4107_value = 0x27;
+    mcp4107_value = 0x2C;
     Wire.write(mcp4107_value);
     Wire.endTransmission();
   }
-  if (mcp4107_flag == 3) //3.3V
+  if (mcp4107_flag == 3)
   {
     Wire.beginTransmission(0x2F);
-    mcp4107_value = 0x48;
+    mcp4107_value = 0x56;
     Wire.write(mcp4107_value);
     Wire.endTransmission();
   }
 
   if (mcp4107_flag == 4)
   {
-    mcp4107_value--;
-    if (mcp4107_value < 0x10)
-      mcp4107_value = 0x10;
     Wire.beginTransmission(0x2F);
+    mcp4107_value--;
+    if (mcp4107_value <= 0x01)
+    {
+      mcp4107_value = 0x01;
+    }
     Wire.write(mcp4107_value);
     Wire.endTransmission();
     mcp4107_flag = 0;
@@ -171,30 +167,23 @@ void mcp4017_task() // 数字电位器任务
 
   if (mcp4107_flag == 5)
   {
-    mcp4107_value++;
-    if (mcp4107_value > 0x7E)
-      mcp4107_value = 0x7E;
     Wire.beginTransmission(0x2F);
+    mcp4107_value++;
+    if (mcp4107_value >= 0x7E)
+    {
+      mcp4107_value = 0x7E;
+    }
     Wire.write(mcp4107_value);
     Wire.endTransmission();
     mcp4107_flag = 0;
   }
 }
 
-void start_buzzer() {
-  ledcWrite(1, 100); // 开启PWM
-  buzzer_start_time = millis();
-  buzzer_active = true;
-}
-
 void buzzer_task() // 蜂鸣器任务
 {
-  if (buzzer_active && (millis() - buzzer_start_time >= buzzer_duration)) 
-  {
-    ledcWrite(1, 0); // 关闭PWM
-    buzzer_end_time = millis();
-    buzzer_active = false;
-  }
+  ledcWrite(1, 3);
+  delay(100);
+  ledcWrite(1, 0);
 }
 
 void pwm_task() // pwm输出任务
@@ -263,7 +252,7 @@ void i2cscan_task() // I2C扫描任务
       }
     }
     if (nDevices == 0)
-      lv_textarea_add_text(i2c_extarea, "No I2C devices found\n");
+      lv_textarea_add_text(i2c_extarea, "No I2C devices found");
     else
       lv_textarea_add_text(i2c_extarea, "done\n");
 
@@ -341,9 +330,8 @@ void uart_helper_task() // 串口助手任务
     }
     if (Serial.available() > 0)
     {
-      String input = Serial.readStringUntil('\n');  // 当为\n或者超时 才会换行
+      String input = Serial.readStringUntil('\n');
       lv_textarea_add_text(uart_extarea, input.c_str());
-      lv_textarea_add_text(uart_extarea, "\n");
     }
   }
 }
@@ -449,10 +437,7 @@ void keypad_read(lv_indev_drv_t *indev_drv, lv_indev_data_t *data) // 按键扫�
     default:
       break;
     }
-    if((buzzer_active== false) && (millis() - buzzer_end_time >= 300))
-    {
-      start_buzzer();
-    }
+    buzzer_task(); // 按下后触发蜂鸣器
   }
   else
   {
@@ -606,7 +591,6 @@ void BluetoothSerial_task() // 无线串口任务（基于BLE实现）
         pTxCharacteristic->setValue((uint8_t *)strValue.c_str(), strValue.length());
         pTxCharacteristic->notify();
         lv_textarea_add_text(wireless_uart_extarea, strValue.c_str());
-        lv_textarea_add_text(wireless_uart_extarea, "\n");
         delay(100);
       }
     }
@@ -653,8 +637,8 @@ void FREcount_task() // 数字频率计任务
 
       //  计算频率（假设每次读取的时间为1秒）
       //  unsigned long frequency = count/currentinterval*1000; // 频率 = 计数值（赫兹）
-      sprintf(freqencyStr, "%d", count * 8); // 更新数据
-      pcnt_counter_clear(PCNT_UNIT);         // 清零计数
+      sprintf(freqencyStr, "%d", count * 8); // 清零计数
+      pcnt_counter_clear(PCNT_UNIT);         // 更新数据
       previousMillis = currentMillis;        // 更新上次读取计数的时间
     }
   }
@@ -711,112 +695,97 @@ void lvgl_handler(void *pvParameters)
   }
 }
 
-void early_lcd_reset() {
-  pinMode(TFT_RST, OUTPUT);
-  digitalWrite(TFT_RST, LOW);  // 拉低复位
-  delay(10);
-  digitalWrite(TFT_RST, HIGH); // 释放复位
-  delay(120);
-
-  pinMode(TFT_CS, OUTPUT);
-  digitalWrite(TFT_CS, LOW);   // 主控选中屏幕
-
-  pinMode(TFT_DC, OUTPUT);
-  digitalWrite(TFT_DC, HIGH);  // 空闲时默认是数据状态
-}
-
-void setup() {
-  early_lcd_reset();
-
-  esp_task_wdt_delete(NULL);  // 禁用当前任务的看门狗
-
-  // 引脚初始化
+void setup()
+{
+  esp_task_wdt_delete(NULL);  // 删除当前任务的看门狗
+  Serial.begin(115200);
   pinMode(1, OUTPUT);
   digitalWrite(1, LOW);
   pinMode(3, OUTPUT);
   ledcAttachPin(3, 1);
-  ledcSetup(1, 1000, 8);  // 1kHz, 8位PWM
-
+  ledcSetup(1, 1000, 8);
+  ledcWrite(1, 0);
   pinMode(RIGHT_PIN, INPUT_PULLUP);
   pinMode(LEFT_PIN, INPUT_PULLUP);
   pinMode(PUSH_PIN, INPUT_PULLUP);
-
-  // ADC初始化
-  analogReadResolution(12);
-  analogSetPinAttenuation(2, ADC_11db);
-  analogSetPinAttenuation(4, ADC_11db);
-
-  // 显示屏初始化
+  analogReadResolution(12);            
+  analogSetPinAttenuation(2, ADC_11db); 
+  analogSetPinAttenuation(4, ADC_11db); 
   tft.init();
-  tft.setRotation(3);
-  tft.fillScreen(TFT_BLACK);
-  cst816t.begin();  // 初始化触摸芯片
+  tft.setRotation(3); // 设置显示方向
+  cst816t.begin();    // 初始化触摸屏
 
-  // LVGL 初始化
   lv_init();
   lv_disp_draw_buf_init(&draw_buf, buf, NULL, screenWidth * screenHeight / 2);
-  static lv_disp_drv_t disp_drv;
+  static lv_disp_drv_t disp_drv; // 初始化显示器
+
   lv_disp_drv_init(&disp_drv);
   disp_drv.hor_res = screenWidth;
   disp_drv.ver_res = screenHeight;
   disp_drv.flush_cb = my_disp_flush;
   disp_drv.draw_buf = &draw_buf;
-  disp_drv.sw_rotate = 1;
-  disp_drv.rotated = LV_DISP_ROT_180;
-  lv_disp_drv_register(&disp_drv);
+  disp_drv.sw_rotate = 1;             // 屏幕镜像
+  disp_drv.rotated = LV_DISP_ROT_180; // 屏幕旋转
+  lv_disp_drv_register(&disp_drv);    // 注册显示屏
 
-  // 输入设备：触摸屏
   static lv_indev_drv_t indev_drv1;
   lv_indev_drv_init(&indev_drv1);
-  indev_drv1.type = LV_INDEV_TYPE_POINTER;
-  indev_drv1.read_cb = my_touchpad_read;
-  lv_indev_drv_register(&indev_drv1);
+  indev_drv1.type = LV_INDEV_TYPE_POINTER; // 设置为触摸屏类型
+  indev_drv1.read_cb = my_touchpad_read;   // 注册回调函数
+  lv_indev_drv_register(&indev_drv1);      // 注册输入设备
 
-  // 输入设备：按键
   static lv_indev_drv_t indev_drv2;
   lv_indev_drv_init(&indev_drv2);
-  indev_drv2.read_cb = keypad_read;
-  indev_drv2.type = LV_INDEV_TYPE_KEYPAD;
-  indev_keypad = lv_indev_drv_register(&indev_drv2);
+  indev_drv2.read_cb = keypad_read;                  // 注册回调函数
+  indev_drv2.type = LV_INDEV_TYPE_KEYPAD;            // 设置为按键类型
+  indev_keypad = lv_indev_drv_register(&indev_drv2); // 注册输入设备
 
-  // LVGL定时器中断
-  tim1 = timerBegin(0, 80, true);  // 80分频，1us计数
+  // 启动定时器为lvgl提供心跳时钟
+  tim1 = timerBegin(0, 80, true);
   timerAttachInterrupt(tim1, tim1Interrupt, true);
-  timerAlarmWrite(tim1, 1000, true);  // 每1ms触发一次
+  timerAlarmWrite(tim1, 1000, true);
   timerAlarmEnable(tim1);
 
-  // I2C初始化
-  ledcWrite(1, 50);  // 临时PWM输出（某些模块初始化需要）
+  ledcWrite(1, 3);
   Wire.begin(18, 21);
-
-  // INA226初始化（带重试）
   uint8_t devicesFound = 0;
-  while (deviceNumber == UINT8_MAX) {
+  while (deviceNumber == UINT8_MAX)
+  {
     devicesFound = INA.begin(10, 10000);
-    for (uint8_t i = 0; i < devicesFound; i++) {
-      if (strcmp(INA.getDeviceName(i), "INA226") == 0) {
+    Serial.println(INA.getDeviceName(devicesFound - 1));
+    for (uint8_t i = 0; i < devicesFound; i++)
+    {
+
+      if (strcmp(INA.getDeviceName(i), "INA226") == 0)
+      {
         deviceNumber = i;
         INA.reset(deviceNumber);
+
         break;
       }
     }
-    if (deviceNumber == UINT8_MAX) delay(5000);  // 找不到设备，延时再试
+    if (deviceNumber == UINT8_MAX)
+    {
+      Serial.print(F("No INA found. Waiting 5s and retrying...\n"));
+      delay(5000);
+    }
   }
-
-  // INA226配置
+  Serial.print(F("Found INA at device number "));
+  Serial.println(deviceNumber);
+  Serial.println();
   INA.setAveraging(4, deviceNumber);
-  INA.setBusConversion(8244, deviceNumber);
-  INA.setShuntConversion(8244, deviceNumber);
-  INA.setMode(INA_MODE_CONTINUOUS_BOTH, deviceNumber);
+  INA.setBusConversion(8244, deviceNumber);            // 最大转换时间8.244ms
+  INA.setShuntConversion(8244, deviceNumber);          // 最大转换时间8.244ms
+  INA.setMode(INA_MODE_CONTINUOUS_BOTH, deviceNumber); // 连续转换模式
 
-  // 初始化UI和电位器
-  ui_init();
+  Serial.println("ui_init start");
+
+  ui_init(); // 初始化ui界面
+  Serial.println("ui_init done");
+  Serial.println("Setup done");
   mcp4017_init();
-
-  // 关闭PWM输出
   ledcWrite(1, 0);
 }
-
 
 void loop()
 {
@@ -829,7 +798,6 @@ void loop()
   i2cscan_task();
   uart_helper_task();
   DSO_task();
-  buzzer_task();
   BluetoothSerial_task();
   FREcount_task();
 }
