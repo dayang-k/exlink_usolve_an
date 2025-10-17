@@ -673,7 +673,7 @@ void my_touchpad_read(lv_indev_drv_t *indev_driver, lv_indev_data_t *data)
   if (touched)
   {
     data->state = LV_INDEV_STATE_PR;
-    data->point.x = 320 - tp.y;
+    data->point.x = 280 - tp.y;  //原320
     data->point.y = tp.x;
     // Serial.println("TOUCHING");
   }
