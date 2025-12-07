@@ -696,7 +696,7 @@ void TFT_eSPI::init(uint8_t tc)
   // This loads the driver specific initialisation code  <<<<<<<<<<<<<<<<<<<<< ADD NEW DRIVERS TO THE LIST HERE <<<<<<<<<<<<<<<<<<<<<<<
 #if   defined (ILI9341_DRIVER) || defined(ILI9341_2_DRIVER) || defined (ILI9342_DRIVER)
     #include "TFT_Drivers/ILI9341_Init.h"
-    #include "TFT_Drivers/ST7789_Init.h"
+    // #include "TFT_Drivers/ST7789_Init.h"
 
 #elif defined (ST7735_DRIVER)
     tabcolor = tc;
@@ -756,6 +756,9 @@ void TFT_eSPI::init(uint8_t tc)
 #elif defined (HX8357C_DRIVER)
     #include "TFT_Drivers/HX8357C_Init.h"
 
+#elif defined (GC9307_DRIVER)
+    #include "TFT_Drivers/GC9307_Init.h"
+
 #endif
 
 #ifdef TFT_INVERSION_ON
@@ -794,7 +797,7 @@ void TFT_eSPI::setRotation(uint8_t m)
 
     // This loads the driver specific rotation code  <<<<<<<<<<<<<<<<<<<<< ADD NEW DRIVERS TO THE LIST HERE <<<<<<<<<<<<<<<<<<<<<<<
 #if   defined (ILI9341_DRIVER) || defined(ILI9341_2_DRIVER) || defined (ILI9342_DRIVER)
-    #include "TFT_Drivers/ILI9341_Rotation.h"
+    // #include "TFT_Drivers/ILI9341_Rotation.h"
 
 #elif defined (ST7735_DRIVER)
     #include "TFT_Drivers/ST7735_Rotation.h"
@@ -852,6 +855,9 @@ void TFT_eSPI::setRotation(uint8_t m)
 
 #elif defined (HX8357C_DRIVER)
     #include "TFT_Drivers/HX8357C_Rotation.h"
+
+#elif defined (GC9307_DRIVER)
+    #include "TFT_Drivers/GC9307_Rotation.h"
 
 #endif
 

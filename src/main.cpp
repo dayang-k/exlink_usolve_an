@@ -20,7 +20,7 @@
 #define I2C_SDA 18 // 触摸SDA引脚
 #define I2C_SCL 21 // 触摸SCL引脚
 #define RST_N_PIN 16
-#define INT_N_PIN -1
+#define INT_N_PIN 18
 #define RIGHT_PIN 38
 #define LEFT_PIN 39
 #define PUSH_PIN 40
@@ -28,8 +28,8 @@
 #define LONG_PRESS_THRESHOLD 300                                      // 定义长按时间阈值
 #define SHORT_PRESS_THRESHOLD 10                                      // 定义短按时间阈值
 #define SERVICE_UUID "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"           // 服务UUID
-#define CHARACTERISTIC_UUID_RX "6E400002-B5A3-F393-E0A9-E50E24DCCA9E" // 接收特征UUID
-#define CHARACTERISTIC_UUID_TX "6E400003-B5A3-F393-E0A9-E50E24DCCA9E" // 发送特征UUID
+#define CHARACTERISTIC_UUID_RX "6E400003-B5A3-F393-E0A9-E50E24DCCA9E" // 接收特征UUID
+#define CHARACTERISTIC_UUID_TX "6E400002-B5A3-F393-E0A9-E50E24DCCA9E" // 发送特征UUID
 
 int adcValues[SAMPLE_COUNT];                                   // 存储ADC采样数值
 char maxValueStr[20], minValueStr[20], peakToPeakValueStr[20]; // 存最大最小峰峰值
@@ -75,8 +75,8 @@ lv_indev_t *indev_keypad;
 byte error, address;
 int nDevices;
 // 在这里设置屏幕尺寸
-static const uint32_t screenWidth = 320;
-static const uint32_t screenHeight = 240;
+static const uint32_t screenWidth = TFT_WIDTH;
+static const uint32_t screenHeight = TFT_HEIGHT;
 // lvgl显示存储数组
 static lv_disp_draw_buf_t draw_buf;
 static lv_color_t buf[screenWidth * screenHeight / 2];
@@ -673,8 +673,8 @@ void my_touchpad_read(lv_indev_drv_t *indev_driver, lv_indev_data_t *data)
   if (touched)
   {
     data->state = LV_INDEV_STATE_PR;
-    data->point.x = 280 - tp.y;  //原320
-    data->point.y = tp.x;
+    data->point.x = tp.y;
+    data->point.y = TFT_WIDTH - tp.x;
     // Serial.println("TOUCHING");
   }
 }
@@ -708,9 +708,9 @@ void setup()
   pinMode(RIGHT_PIN, INPUT_PULLUP);
   pinMode(LEFT_PIN, INPUT_PULLUP);
   pinMode(PUSH_PIN, INPUT_PULLUP);
-  analogReadResolution(12);            
-  analogSetPinAttenuation(2, ADC_11db); 
-  analogSetPinAttenuation(4, ADC_11db); 
+  // analogReadResolution(12);            
+  // analogSetPinAttenuation(2, ADC_11db); 
+  // analogSetPinAttenuation(4, ADC_11db); 
   tft.init();
   tft.setRotation(3); // 设置显示方向
   cst816t.begin();    // 初始化触摸屏
@@ -720,12 +720,12 @@ void setup()
   static lv_disp_drv_t disp_drv; // 初始化显示器
 
   lv_disp_drv_init(&disp_drv);
-  disp_drv.hor_res = screenWidth;
-  disp_drv.ver_res = screenHeight;
+  disp_drv.hor_res = tft.width();
+  disp_drv.ver_res = tft.height();
   disp_drv.flush_cb = my_disp_flush;
   disp_drv.draw_buf = &draw_buf;
-  disp_drv.sw_rotate = 1;             // 屏幕镜像
-  disp_drv.rotated = LV_DISP_ROT_180; // 屏幕旋转
+  disp_drv.sw_rotate = 0;             // 屏幕镜像
+  disp_drv.rotated = LV_DISP_ROT_NONE; // 屏幕旋转
   lv_disp_drv_register(&disp_drv);    // 注册显示屏
 
   static lv_indev_drv_t indev_drv1;

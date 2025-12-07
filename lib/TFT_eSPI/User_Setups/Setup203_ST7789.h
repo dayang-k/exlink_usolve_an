@@ -12,8 +12,10 @@
 #define TFT_RGB_ORDER TFT_RGB  // Colour order Red-Green-Blue
 //#define TFT_RGB_ORDER TFT_BGR  // Colour order Blue-Green-Red
 
-#define TFT_INVERSION_ON
-//#define TFT_INVERSION_OFF
+// #define TFT_INVERSION_ON
+#define TFT_INVERSION_OFF
+
+#define TFT_SPI_MODE SPI_MODE0
 
 // DSTIKE stepup
 //#define TFT_DC    23
@@ -36,14 +38,12 @@
 // #define TFT_RST  -1      // TFT reset pin connect to NodeMCU RST, must also then add 10K pull down to TFT SCK
 
 // #define ESP32_DMA
-
-#define TFT_MOSI 8
-#define TFT_SCLK 9
-// #define TFT_CS 10
-// #define TFT_CS 8
-#define TFT_CS -1
-#define TFT_DC 14
-#define TFT_RST 10
+#define TFT_MISO 13
+#define TFT_MOSI 6//8
+#define TFT_SCLK 7//9
+#define TFT_CS 5//15
+#define TFT_DC 4//14
+#define TFT_RST 15//10
 
 
 #define TFT_BL 48  // LCD背光控制引脚
@@ -64,8 +64,8 @@
 
 
 // #define SPI_FREQUENCY  27000000
-// #define SPI_FREQUENCY  80000000
-#define SPI_FREQUENCY  40000000
+#define SPI_FREQUENCY  2000000
+// #define SPI_FREQUENCY  40000000
 
 
 #define SPI_READ_FREQUENCY  20000000

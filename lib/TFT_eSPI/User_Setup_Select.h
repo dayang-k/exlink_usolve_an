@@ -108,10 +108,13 @@
 
 //#include <User_Setups/Setup202_SSD1351_128.h>      // Setup file for ESP32/ESP8266 based SSD1351 128x128 1.5inch OLED display
 
-#include <User_Setups/Setup203_ST7789.h>     // Setup file for ESP32/ESP8266 based ST7789 240X280 1.69inch TFT 
+//#include <User_Setups/Setup203_ST7789.h>     // Setup file for ESP32/ESP8266 based ST7789 240X280 1.69inch TFT 
+
+#include <User_Setups/Setup204_GC9307_240x284.h>    // 1.83  1.83 寸屏使用
+
+// #include <User_Setups/Setup204_GC9307_240x296.h> // 2.01 2.01 寸屏使用
 
 //#include <User_Setups/SetupX_Template.h>     // Template file for a setup
-
 
 #endif // USER_SETUP_LOADED
 
@@ -157,9 +160,7 @@
 // Load the right driver definition - do not tinker here !
 #if   defined (ILI9341_DRIVER) || defined(ILI9341_2_DRIVER) || defined (ILI9342_DRIVER)
      #include <TFT_Drivers/ILI9341_Defines.h>
-     // #define  TFT_DRIVER 0x9341
-     #include "TFT_Drivers/ST7789_Defines.h"
-     #define TFT_DRIVER 0x7789
+     #define  TFT_DRIVER 0x9341
 #elif defined (ST7735_DRIVER)
      #include <TFT_Drivers/ST7735_Defines.h>
      #define  TFT_DRIVER 0x7735
@@ -232,6 +233,9 @@
 
                               // <<<<<<<<<<<<<<<<<<<<<<<< ADD NEW DRIVER HERE
                               // XYZZY_init.h and XYZZY_rotation.h must also be added in TFT_eSPI.cpp
+#elif defined (GC9307_DRIVER)  // 复用 ST7789 驱动即可
+     #include "TFT_Drivers/ST7789_Defines.h"
+     #define TFT_DRIVER 0x7789
 #elif defined (XYZZY_DRIVER)
      #include "TFT_Drivers/XYZZY_Defines.h"
      #define  TFT_DRIVER 0x0000

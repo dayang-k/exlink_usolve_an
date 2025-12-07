@@ -22,5 +22,5 @@
         "board/esp32s3-bridge.cfg"
     ],
     "cmake.ignoreCMakeListsMissing": true,
-    "idf.portWin": "COM6"
+    "idf.portWin": "COM69"
 }
