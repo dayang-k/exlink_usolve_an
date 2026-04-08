@@ -47,8 +47,6 @@ void i2conbtn_event_cb(lv_event_t *e);
 
 void poweronbtn_event_cb(lv_event_t *e);
 void pwm_btn_event_cb(lv_event_t *e);
-void fre_event_cb(lv_event_t * e);
-void duty_event_cb(lv_event_t * e);
 void wireless_uart_btn_event_cb(lv_event_t *e);
 
 void VUPbtn_event_cb(lv_event_t *e);

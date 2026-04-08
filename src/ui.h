@@ -19,7 +19,6 @@ extern "C"
 #endif
 
     extern int ina266_flag;
-    extern int btn_num;
     char batStr[20];
     lv_obj_t *btn1;
     lv_obj_t *btn2;

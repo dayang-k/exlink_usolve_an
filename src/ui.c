@@ -3,8 +3,8 @@
 #include "event.h"
 
 // 定义线条的起始和结束位置
-#define LINE_X1 60
-#define LINE_X2 60
+#define LINE_X1 40
+#define LINE_X2 40
 #define LINE_Y1 45
 #define LINE_Y2 115
 
@@ -12,8 +12,6 @@
 lv_style_t style_rect;
 
 extern double v, a, w;
-
-int btn_num = 10;
 
 void update_label_timer1(lv_timer_t *timer)
 {
@@ -95,34 +93,34 @@ void update_slider_timer(lv_timer_t *timer)
     }
     float volt = analogRead(2);
     float bat = volt / 4095 * 6.6;
-    if (bat >= 4)
+    if (bat >= 3.95)
     {
-        lv_obj_set_pos(bat_label, 260, 196);
+        lv_obj_set_pos(bat_label, 250, 196);
         lv_label_set_text(bat_label, LV_SYMBOL_CHARGE);
     }
-    if (bat < 4 && bat >= 3.7)
+    if (bat < 3.95 && bat >= 3.7)
     {
-        lv_obj_set_pos(bat_label, 251, 196);
+        lv_obj_set_pos(bat_label, 241, 196);
         lv_label_set_text(bat_label, LV_SYMBOL_BATTERY_FULL);
     }
     if (bat < 3.7 && bat >= 3.4)
     {
-        lv_obj_set_pos(bat_label, 251, 196);
+        lv_obj_set_pos(bat_label, 241, 196);
         lv_label_set_text(bat_label, LV_SYMBOL_BATTERY_3);
     }
     if (bat < 3.4 && bat >= 3)
     {
-        lv_obj_set_pos(bat_label, 251, 196);
+        lv_obj_set_pos(bat_label, 241, 196);
         lv_label_set_text(bat_label, LV_SYMBOL_BATTERY_2);
     }
     if (bat < 3 && bat >= 2.7)
     {
-        lv_obj_set_pos(bat_label, 251, 196);
+        lv_obj_set_pos(bat_label, 241, 196);
         lv_label_set_text(bat_label, LV_SYMBOL_BATTERY_1);
     }
     if (bat < 2.6)
     {
-        lv_obj_set_pos(bat_label, 251, 196);
+        lv_obj_set_pos(bat_label, 241, 196);
         lv_label_set_text(bat_label, LV_SYMBOL_BATTERY_EMPTY);
     }
 }
@@ -154,7 +152,7 @@ void create_boot_animation(void)
     lv_img_set_src(ui_Image1, &ui_img_game3_png);
     lv_obj_set_width(ui_Image1, LV_SIZE_CONTENT);
     lv_obj_set_height(ui_Image1, LV_SIZE_CONTENT);
-    lv_obj_set_pos(ui_Image1, 65, 50);
+    lv_obj_set_pos(ui_Image1, 45, 50);
     lv_obj_add_flag(ui_Image1, LV_OBJ_FLAG_ADV_HITTEST);
     lv_obj_clear_flag(ui_Image1, LV_OBJ_FLAG_SCROLLABLE);
 
@@ -164,7 +162,7 @@ void create_boot_animation(void)
     lv_anim_set_exec_cb(&anim1, anim_cb1);               // 设置动画回调函数
     lv_anim_set_var(&anim1, ui_Image1);                  // 设置动画作用的对象
     lv_anim_set_time(&anim1, 450);                       // 设置动画时间
-    lv_anim_set_values(&anim1, 35, 80);                  // 设置运动轨迹
+    lv_anim_set_values(&anim1, 12, 60);                  // 设置运动轨迹
     lv_anim_set_path_cb(&anim1, lv_anim_path_overshoot); // 使用“overshoot”路径效果，使动画更加生动
 
     lv_obj_t *line = lv_line_create(lv_scr_act());
@@ -189,7 +187,7 @@ void create_boot_animation(void)
     lv_img_set_src(ui_Image2, &Exlink_png);
     lv_obj_set_width(ui_Image2, LV_SIZE_CONTENT);
     lv_obj_set_height(ui_Image2, LV_SIZE_CONTENT);
-    lv_obj_set_pos(ui_Image2, 55, 150);
+    lv_obj_set_pos(ui_Image2, 35, 150);
     lv_obj_add_flag(ui_Image2, LV_OBJ_FLAG_ADV_HITTEST);
     lv_obj_clear_flag(ui_Image2, LV_OBJ_FLAG_SCROLLABLE);
     lv_anim_t anim3;
@@ -227,10 +225,11 @@ void ui_Screen1_screen_init(void) // 创建主界面
 {
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
+    lv_obj_clear_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
 
     panel = lv_obj_create(lv_scr_act());
     lv_obj_set_size(panel, 230, 240);
-    lv_obj_set_pos(panel, 10, 0);
+    lv_obj_set_pos(panel, 5, 0);
     lv_obj_set_style_bg_color(panel, lv_color_hex(0x000000), 0);
     lv_obj_set_style_border_width(panel, 0, 0);
     lv_obj_remove_style(panel, 0, LV_PART_SCROLLBAR);
@@ -331,6 +330,7 @@ void ui_Screen1_screen_init(void) // 创建主界面
     lv_obj_add_style(btn6, &style_rect, 0); // 将样式应用到矩形上
     lv_obj_add_style(btn6, &focused_style, LV_STATE_FOCUSED);
     lv_obj_add_event_cb(btn6, btn6_event_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(btn6, btn6_event_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *btn6_label = lv_label_create(btn6);
     lv_obj_align(btn6_label, LV_ALIGN_OUT_RIGHT_MID, 0, 18);
     lv_label_set_text(btn6_label, "Voltmeter");
@@ -409,7 +409,7 @@ void ui_Screen1_screen_init(void) // 创建主界面
 
     slider = lv_slider_create(lv_scr_act());
     lv_obj_set_size(slider, 15, 90);
-    lv_obj_set_pos(slider, 260, 30);
+    lv_obj_set_pos(slider, 250, 30);
     lv_slider_set_range(slider, 1, 10);
     lv_slider_set_value(slider, 10, LV_ANIM_OFF);
     lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, 0);
@@ -451,15 +451,11 @@ void ui_Screen1_screen_init(void) // 创建主界面
     lv_group_add_obj(group, btn8);
     lv_group_add_obj(group, btn9);
     lv_group_add_obj(group, btn10);
-
-    lv_obj_t *button[10] = {btn10,btn9,btn8,btn7,btn6,btn5,btn4,btn3,btn2,btn1};
-    lv_group_focus_obj(button[btn_num - 1]);
-    lv_slider_set_value(slider,btn_num,LV_ANIM_OFF);
 }
 
 void pinmap_init(void)
 {
-    btn_num = 10;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -468,19 +464,19 @@ void pinmap_init(void)
     lv_obj_t *name_label1 = lv_label_create(lv_scr_act());         // 将文本标签添加到圆角矩形上
     lv_label_set_text(name_label1, "#FFD700 ROW1:MCU and power#"); // 设置文本内容
     lv_obj_set_style_text_font(name_label1, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(name_label1, 30, 26);
+    lv_obj_set_pos(name_label1, 10, 26);
     lv_label_set_recolor(name_label1, true);
 
     lv_obj_t *name_label2 = lv_label_create(lv_scr_act());           // 将文本标签添加到圆角矩形上
     lv_label_set_text(name_label2, "#00FFFF ROW2:DLA and DAPlink#"); // 设置文本内容
     lv_obj_set_style_text_font(name_label2, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(name_label2, 30, 60);
+    lv_obj_set_pos(name_label2, 10, 60);
     lv_label_set_recolor(name_label2, true);
 
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect1, 21, 65);
-    lv_obj_set_pos(rounded_rect1, 26, 110);
+    lv_obj_set_pos(rounded_rect1, 6, 110);
     lv_obj_set_style_radius(rounded_rect1, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect1, lv_color_hex(0x696969), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect1_label1 = lv_label_create(rounded_rect1);                // 将文本标签添加到圆角矩形上
@@ -495,7 +491,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect2 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect2, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect2, 21, 65);
-    lv_obj_set_pos(rounded_rect2, 47, 110);
+    lv_obj_set_pos(rounded_rect2, 27, 110);
     lv_obj_set_style_radius(rounded_rect2, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect2, lv_color_hex(0xA52A2A), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect2_label1 = lv_label_create(rounded_rect2);                // 将文本标签添加到圆角矩形上
@@ -510,7 +506,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect3 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect3, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect3, 21, 65);
-    lv_obj_set_pos(rounded_rect3, 68, 110);
+    lv_obj_set_pos(rounded_rect3, 48, 110);
     lv_obj_set_style_radius(rounded_rect3, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect3, lv_color_hex(0xFF0000), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect3_label1 = lv_label_create(rounded_rect3);                // 将文本标签添加到圆角矩形上
@@ -525,7 +521,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect4 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect4, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect4, 21, 65);
-    lv_obj_set_pos(rounded_rect4, 89, 110);
+    lv_obj_set_pos(rounded_rect4, 69, 110);
     lv_obj_set_style_radius(rounded_rect4, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect4, lv_color_hex(0xFF0000), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect4_label1 = lv_label_create(rounded_rect4);                // 将文本标签添加到圆角矩形上
@@ -540,7 +536,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect5 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect5, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect5, 21, 65);
-    lv_obj_set_pos(rounded_rect5, 110, 110);
+    lv_obj_set_pos(rounded_rect5, 90, 110);
     lv_obj_set_style_radius(rounded_rect5, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect5, lv_color_hex(0x008000), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect5_label1 = lv_label_create(rounded_rect5);                // 将文本标签添加到圆角矩形上
@@ -555,7 +551,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect6 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect6, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect6, 21, 65);
-    lv_obj_set_pos(rounded_rect6, 131, 110);
+    lv_obj_set_pos(rounded_rect6, 111, 110);
     lv_obj_set_style_radius(rounded_rect6, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect6, lv_color_hex(0x008000), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect6_label1 = lv_label_create(rounded_rect6);                // 将文本标签添加到圆角矩形上
@@ -570,7 +566,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect7 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect7, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect7, 21, 65);
-    lv_obj_set_pos(rounded_rect7, 152, 110);
+    lv_obj_set_pos(rounded_rect7, 132, 110);
     lv_obj_set_style_radius(rounded_rect7, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect7, lv_color_hex(0x0000FF), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect7_label1 = lv_label_create(rounded_rect7);                // 将文本标签添加到圆角矩形上
@@ -585,7 +581,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect8 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect8, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect8, 21, 65);
-    lv_obj_set_pos(rounded_rect8, 173, 110);
+    lv_obj_set_pos(rounded_rect8, 153, 110);
     lv_obj_set_style_radius(rounded_rect8, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect8, lv_color_hex(0x0000FF), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect8_label1 = lv_label_create(rounded_rect8);                // 将文本标签添加到圆角矩形上
@@ -600,7 +596,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect9 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect9, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect9, 21, 65);
-    lv_obj_set_pos(rounded_rect9, 194, 110);
+    lv_obj_set_pos(rounded_rect9, 174, 110);
     lv_obj_set_style_radius(rounded_rect9, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect9, lv_color_hex(0xC71585), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect9_label1 = lv_label_create(rounded_rect9);                // 将文本标签添加到圆角矩形上
@@ -615,7 +611,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect10 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect10, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect10, 21, 65);
-    lv_obj_set_pos(rounded_rect10, 215, 110);
+    lv_obj_set_pos(rounded_rect10, 195, 110);
     lv_obj_set_style_radius(rounded_rect10, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect10, lv_color_hex(0xC71585), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect10_label1 = lv_label_create(rounded_rect10);               // 将文本标签添加到圆角矩形上
@@ -630,7 +626,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect11 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect11, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect11, 21, 65);
-    lv_obj_set_pos(rounded_rect11, 236, 110);
+    lv_obj_set_pos(rounded_rect11, 216, 110);
     lv_obj_set_style_radius(rounded_rect11, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect11, lv_color_hex(0xC71585), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect11_label1 = lv_label_create(rounded_rect11);               // 将文本标签添加到圆角矩形上
@@ -645,7 +641,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect12 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect12, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect12, 21, 65);
-    lv_obj_set_pos(rounded_rect12, 257, 110);
+    lv_obj_set_pos(rounded_rect12, 237, 110);
     lv_obj_set_style_radius(rounded_rect12, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect12, lv_color_hex(0xFF8C00), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect12_label1 = lv_label_create(rounded_rect12);               // 将文本标签添加到圆角矩形上
@@ -660,7 +656,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect13 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect13, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect13, 21, 65);
-    lv_obj_set_pos(rounded_rect13, 278, 110);
+    lv_obj_set_pos(rounded_rect13, 258, 110);
     lv_obj_set_style_radius(rounded_rect13, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect13, lv_color_hex(0xFF8C00), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect13_label1 = lv_label_create(rounded_rect13);               // 将文本标签添加到圆角矩形上
@@ -675,7 +671,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect14 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect14, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect14, 21, 65);
-    lv_obj_set_pos(rounded_rect14, 26, 175);
+    lv_obj_set_pos(rounded_rect14, 6, 175);
     lv_obj_set_style_radius(rounded_rect14, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect14, lv_color_hex(0x696969), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect14_label1 = lv_label_create(rounded_rect14);               // 将文本标签添加到圆角矩形上
@@ -690,7 +686,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect15 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect15, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect15, 21, 65);
-    lv_obj_set_pos(rounded_rect15, 47, 175);
+    lv_obj_set_pos(rounded_rect15, 27, 175);
     lv_obj_set_style_radius(rounded_rect15, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect15, lv_color_hex(0x20B2AA), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect15_label1 = lv_label_create(rounded_rect15);               // 将文本标签添加到圆角矩形上
@@ -705,7 +701,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect16 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect16, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect16, 21, 65);
-    lv_obj_set_pos(rounded_rect16, 68, 175);
+    lv_obj_set_pos(rounded_rect16, 48, 175);
     lv_obj_set_style_radius(rounded_rect16, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect16, lv_color_hex(0x20B2AA), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect16_label1 = lv_label_create(rounded_rect16);               // 将文本标签添加到圆角矩形上
@@ -720,7 +716,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect17 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect17, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect17, 21, 65);
-    lv_obj_set_pos(rounded_rect17, 89, 175);
+    lv_obj_set_pos(rounded_rect17, 69, 175);
     lv_obj_set_style_radius(rounded_rect17, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect17, lv_color_hex(0x20B2AA), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect17_label1 = lv_label_create(rounded_rect17);               // 将文本标签添加到圆角矩形上
@@ -735,7 +731,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect18 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect18, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect18, 21, 65);
-    lv_obj_set_pos(rounded_rect18, 110, 175);
+    lv_obj_set_pos(rounded_rect18, 90, 175);
     lv_obj_set_style_radius(rounded_rect18, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect18, lv_color_hex(0x20B2AA), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect18_label1 = lv_label_create(rounded_rect18);               // 将文本标签添加到圆角矩形上
@@ -750,7 +746,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect19 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect19, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect19, 21, 65);
-    lv_obj_set_pos(rounded_rect19, 131, 175);
+    lv_obj_set_pos(rounded_rect19, 111, 175);
     lv_obj_set_style_radius(rounded_rect19, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect19, lv_color_hex(0x20B2AA), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect19_label1 = lv_label_create(rounded_rect19);               // 将文本标签添加到圆角矩形上
@@ -765,7 +761,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect20 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect20, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect20, 21, 65);
-    lv_obj_set_pos(rounded_rect20, 152, 175);
+    lv_obj_set_pos(rounded_rect20, 132, 175);
     lv_obj_set_style_radius(rounded_rect20, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect20, lv_color_hex(0x20B2AA), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect20_label1 = lv_label_create(rounded_rect20);               // 将文本标签添加到圆角矩形上
@@ -780,7 +776,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect21 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect21, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect21, 21, 65);
-    lv_obj_set_pos(rounded_rect21, 173, 175);
+    lv_obj_set_pos(rounded_rect21, 153, 175);
     lv_obj_set_style_radius(rounded_rect21, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect21, lv_color_hex(0x20B2AA), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect21_label1 = lv_label_create(rounded_rect21);               // 将文本标签添加到圆角矩形上
@@ -795,7 +791,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect22 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect22, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect22, 21, 65);
-    lv_obj_set_pos(rounded_rect22, 194, 175);
+    lv_obj_set_pos(rounded_rect22, 174, 175);
     lv_obj_set_style_radius(rounded_rect22, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect22, lv_color_hex(0x20B2AA), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect22_label1 = lv_label_create(rounded_rect22);               // 将文本标签添加到圆角矩形上
@@ -810,7 +806,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect23 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect23, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect23, 21, 65);
-    lv_obj_set_pos(rounded_rect23, 215, 175);
+    lv_obj_set_pos(rounded_rect23, 195, 175);
     lv_obj_set_style_radius(rounded_rect23, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect23, lv_color_hex(0x006400), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect23_label1 = lv_label_create(rounded_rect23);               // 将文本标签添加到圆角矩形上
@@ -825,7 +821,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect24 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect24, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect24, 21, 65);
-    lv_obj_set_pos(rounded_rect24, 236, 175);
+    lv_obj_set_pos(rounded_rect24, 216, 175);
     lv_obj_set_style_radius(rounded_rect24, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect24, lv_color_hex(0x006400), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect24_label1 = lv_label_create(rounded_rect24);               // 将文本标签添加到圆角矩形上
@@ -855,7 +851,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect26 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect26, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect26, 21, 65);
-    lv_obj_set_pos(rounded_rect26, 278, 175);
+    lv_obj_set_pos(rounded_rect26, 258, 175);
     lv_obj_set_style_radius(rounded_rect26, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect26, lv_color_hex(0xFF1493), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect26_label1 = lv_label_create(rounded_rect26);               // 将文本标签添加到圆角矩形上
@@ -870,7 +866,6 @@ void pinmap_init(void)
 
 void power_init(void)
 {
-    btn_num = 9;
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
@@ -881,17 +876,17 @@ void power_init(void)
     lv_obj_t *volt = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_color(volt, lv_color_hex(0xFF0000), 0);
     lv_obj_set_style_text_font(volt, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(volt, 40, 10);
+    lv_obj_set_pos(volt, 20, 10);
 
     lv_obj_t *cur = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_color(cur, lv_color_hex(0x00FF7F), 0);
     lv_obj_set_style_text_font(cur, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(cur, 40, 35);
+    lv_obj_set_pos(cur, 20, 35);
 
     lv_obj_t *watt = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_color(watt, lv_color_hex(0x00FFFF), 0);
     lv_obj_set_style_text_font(watt, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(watt, 40, 60);
+    lv_obj_set_pos(watt, 20, 60);
 
     updatelabel_timer1 = lv_timer_create(update_label_timer1, 100, volt);
     updatelabel_timer2 = lv_timer_create(update_label_timer2, 100, cur);
@@ -899,19 +894,19 @@ void power_init(void)
 
     lv_obj_t *V = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_font(V, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(V, 126, 10);
+    lv_obj_set_pos(V, 106, 10);
     lv_label_set_text(V, "#FF0000 V#"); // 设置文本内容
     lv_label_set_recolor(V, true);
 
     lv_obj_t *A = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_font(A, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(A, 126, 35);
+    lv_obj_set_pos(A, 106, 35);
     lv_label_set_text(A, "#00FF7F A#"); // 设置文本内容
     lv_label_set_recolor(A, true);
 
     lv_obj_t *W = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_font(W, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(W, 121, 60);
+    lv_obj_set_pos(W, 101, 60);
     lv_label_set_text(W, "#00FFFF W#"); // 设置文本内容
     lv_label_set_recolor(W, true);
 
@@ -919,7 +914,7 @@ void power_init(void)
     lv_obj_set_style_bg_color(volt_chart, lv_color_hex(0x303030), LV_PART_MAIN);
     lv_obj_set_style_line_color(volt_chart, lv_color_hex(0x696969), LV_PART_MAIN);
     lv_obj_set_size(volt_chart, 260, 50);
-    lv_obj_set_pos(volt_chart, 30, 100);
+    lv_obj_set_pos(volt_chart, 10, 100);
     lv_chart_set_point_count(volt_chart, 15);
     lv_chart_set_axis_tick(volt_chart, LV_CHART_AXIS_PRIMARY_Y, 4, 2, 3, 2, false, 30);
     lv_chart_set_range(volt_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 12);
@@ -934,7 +929,7 @@ void power_init(void)
     lv_obj_set_style_bg_color(cur_chart, lv_color_hex(0x303030), LV_PART_MAIN);
     lv_obj_set_style_line_color(cur_chart, lv_color_hex(0x696969), LV_PART_MAIN);
     lv_obj_set_size(cur_chart, 260, 50);
-    lv_obj_set_pos(cur_chart, 30, 153);
+    lv_obj_set_pos(cur_chart, 10, 153);
     lv_chart_set_point_count(cur_chart, 15);
     lv_chart_set_axis_tick(cur_chart, LV_CHART_AXIS_PRIMARY_Y, 4, 2, 3, 2, false, 30);
     lv_chart_set_range(cur_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 100);
@@ -959,7 +954,7 @@ void power_init(void)
 
     lv_obj_t *poweron = lv_btn_create(lv_scr_act());
     lv_obj_set_size(poweron, 41, 83);
-    lv_obj_set_pos(poweron, 249, 10);
+    lv_obj_set_pos(poweron, 229, 10);
     lv_obj_add_style(poweron, &powerbtn_style, 0); // 将样式应用到矩形上
     lv_obj_add_style(poweron, &focused_style, LV_STATE_FOCUSED);
     lv_obj_add_event_cb(poweron, poweronbtn_event_cb, LV_EVENT_CLICKED, NULL);
@@ -971,7 +966,7 @@ void power_init(void)
 
     lv_obj_t *VUP = lv_btn_create(lv_scr_act());
     lv_obj_set_size(VUP, 40, 40);
-    lv_obj_set_pos(VUP, 203, 10);
+    lv_obj_set_pos(VUP, 183, 10);
     lv_obj_add_style(VUP, &powerbtn_style, 0); // 将样式应用到矩形上
     lv_obj_add_style(VUP, &focused_style, LV_STATE_FOCUSED);
     lv_obj_add_event_cb(VUP, VUPbtn_event_cb, LV_EVENT_CLICKED, NULL);
@@ -985,7 +980,7 @@ void power_init(void)
 
     lv_obj_t *VDOWN = lv_btn_create(lv_scr_act());
     lv_obj_set_size(VDOWN, 40, 40);
-    lv_obj_set_pos(VDOWN, 203, 51);
+    lv_obj_set_pos(VDOWN, 183, 51);
     lv_obj_add_style(VDOWN, &powerbtn_style, 0); // 将样式应用到矩形上
     lv_obj_add_style(VDOWN, &focused_style, LV_STATE_FOCUSED);
     lv_obj_add_event_cb(VDOWN, VDOWNbtn_event_cb, LV_EVENT_CLICKED, NULL);
@@ -999,7 +994,7 @@ void power_init(void)
 
     lv_obj_t *V11 = lv_btn_create(lv_scr_act());
     lv_obj_set_size(V11, 42, 26);
-    lv_obj_set_pos(V11, 155, 10);
+    lv_obj_set_pos(V11, 135, 10);
     lv_obj_add_style(V11, &powerbtn_style, 0); // 将样式应用到矩形上
     lv_obj_add_style(V11, &focused_style, LV_STATE_FOCUSED);
     lv_obj_add_event_cb(V11, V11btn_event_cb, LV_EVENT_CLICKED, NULL);
@@ -1008,12 +1003,12 @@ void power_init(void)
     lv_obj_t *V11_label = lv_label_create(V11);
     lv_obj_set_style_text_color(V11_label, lv_color_hex(0xFFD700), 0);
     lv_obj_align(V11_label, LV_ALIGN_CENTER, 0, 0);
-    lv_label_set_text(V11_label, "9V");
+    lv_label_set_text(V11_label, "11V");
     lv_obj_set_style_text_font(V11_label, &lv_font_montserrat_20, 0);
 
     lv_obj_t *V5 = lv_btn_create(lv_scr_act());
     lv_obj_set_size(V5, 42, 26);
-    lv_obj_set_pos(V5, 155, 37);
+    lv_obj_set_pos(V5, 135, 37);
     lv_obj_add_style(V5, &powerbtn_style, 0); // 将样式应用到矩形上
     lv_obj_add_style(V5, &focused_style, LV_STATE_FOCUSED);
     lv_obj_add_event_cb(V5, V5btn_event_cb, LV_EVENT_CLICKED, NULL);
@@ -1027,7 +1022,7 @@ void power_init(void)
 
     lv_obj_t *V3 = lv_btn_create(lv_scr_act());
     lv_obj_set_size(V3, 42, 26);
-    lv_obj_set_pos(V3, 155, 64);
+    lv_obj_set_pos(V3, 135, 64);
     lv_obj_add_style(V3, &powerbtn_style, 0); // 将样式应用到矩形上
     lv_obj_add_style(V3, &focused_style, LV_STATE_FOCUSED);
     lv_obj_add_event_cb(V3, V3btn_event_cb, LV_EVENT_CLICKED, NULL);
@@ -1051,7 +1046,7 @@ void power_init(void)
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect1, 50, 35);
-    lv_obj_set_pos(rounded_rect1, 26, 205);
+    lv_obj_set_pos(rounded_rect1, 6, 205);
     lv_obj_set_style_radius(rounded_rect1, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect1, lv_color_hex(0x696969), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect1_label1 = lv_label_create(rounded_rect1);                // 将文本标签添加到圆角矩形上
@@ -1067,7 +1062,7 @@ void power_init(void)
     lv_obj_t *rounded_rect2 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect2, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect2, 50, 35);
-    lv_obj_set_pos(rounded_rect2, 76, 205);
+    lv_obj_set_pos(rounded_rect2, 56, 205);
     lv_obj_set_style_radius(rounded_rect2, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect2, lv_color_hex(0x8B0000), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect2_label1 = lv_label_create(rounded_rect2);                // 将文本标签添加到圆角矩形上
@@ -1083,13 +1078,13 @@ void power_init(void)
     lv_obj_t *volt_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label1, "#FFD700 ROW1#");       // 设置文本内容
     lv_obj_set_style_text_font(volt_label1, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(volt_label1, 200, 210);
+    lv_obj_set_pos(volt_label1, 180, 210);
     lv_label_set_recolor(volt_label1, true);
 }
 
 void pwm_init(void)
 {
-    btn_num = 8;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1098,12 +1093,12 @@ void pwm_init(void)
     lv_obj_t *pwm = lv_img_create(lv_scr_act());
     lv_img_set_src(pwm, &pwmint_png);                       // Replace with your image variable or path
     lv_obj_set_size(pwm, LV_SIZE_CONTENT, LV_SIZE_CONTENT); // Set image size
-    lv_obj_set_pos(pwm, 60, 110);
+    lv_obj_set_pos(pwm, 40, 110);
 
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect1, 50, 35);
-    lv_obj_set_pos(rounded_rect1, 26, 205);
+    lv_obj_set_pos(rounded_rect1, 6, 205);
     lv_obj_set_style_radius(rounded_rect1, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect1, lv_color_hex(0x696969), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect1_label1 = lv_label_create(rounded_rect1);                // 将文本标签添加到圆角矩形上
@@ -1119,7 +1114,7 @@ void pwm_init(void)
     lv_obj_t *rounded_rect2 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect2, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect2, 50, 35);
-    lv_obj_set_pos(rounded_rect2, 76, 205);
+    lv_obj_set_pos(rounded_rect2, 56, 205);
     lv_obj_set_style_radius(rounded_rect2, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect2, lv_color_hex(0x8B0000), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect2_label1 = lv_label_create(rounded_rect2);                // 将文本标签添加到圆角矩形上
@@ -1135,7 +1130,7 @@ void pwm_init(void)
     lv_obj_t *volt_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label1, "#FFD700 ROW1#");       // 设置文本内容
     lv_obj_set_style_text_font(volt_label1, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(volt_label1, 200, 210);
+    lv_obj_set_pos(volt_label1, 180, 210);
     lv_label_set_recolor(volt_label1, true);
 
     fre = lv_textarea_create(lv_scr_act()); /* 创建文本框 */
@@ -1143,39 +1138,37 @@ void pwm_init(void)
     lv_obj_set_style_text_font(fre, &lv_font_montserrat_20, LV_PART_MAIN); /* 设置字体 */
     lv_textarea_set_one_line(fre, true);                                   /* 设置单行模式 */
     lv_obj_set_size(fre, 100, 45);
-    lv_obj_set_pos(fre, 92, 10);
-    lv_obj_add_event_cb(fre, fre_event_cb, LV_EVENT_VALUE_CHANGED, NULL); //增加输入限制
+    lv_obj_set_pos(fre, 72, 10);
 
     duty = lv_textarea_create(lv_scr_act()); /* 创建文本框 */
     lv_textarea_set_placeholder_text(duty, "0-100");
     lv_obj_set_style_text_font(duty, &lv_font_montserrat_20, LV_PART_MAIN); /* 设置字体 */
     lv_textarea_set_one_line(duty, true);                                   /* 设置单行模式 */
     lv_obj_set_size(duty, 100, 45);
-    lv_obj_set_pos(duty, 92, 60);
-    lv_obj_add_event_cb(duty, duty_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_set_pos(duty, 72, 60);
 
     lv_obj_t *fre_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
-    lv_label_set_text(fre_label1, "#FFD700 FREQ#");        // 设置文本内容
+    lv_label_set_text(fre_label1, "#FFD700 FRE#");        // 设置文本内容
     lv_obj_set_style_text_font(fre_label1, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(fre_label1, 30, 20);
+    lv_obj_set_pos(fre_label1, 10, 20);
     lv_label_set_recolor(fre_label1, true);
 
     lv_obj_t *duty_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(duty_label1, "#87CEFA DUTY#");       // 设置文本内容
     lv_obj_set_style_text_font(duty_label1, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(duty_label1, 30, 70);
+    lv_obj_set_pos(duty_label1, 10, 70);
     lv_label_set_recolor(duty_label1, true);
 
     lv_obj_t *fre_label2 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(fre_label2, "#FFD700 Hz#");         // 设置文本内容
     lv_obj_set_style_text_font(fre_label2, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(fre_label2, 200, 20);
+    lv_obj_set_pos(fre_label2, 180, 20);
     lv_label_set_recolor(fre_label2, true);
 
     lv_obj_t *duty_label2 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(duty_label2, "#87CEFA %#");          // 设置文本内容
     lv_obj_set_style_text_font(duty_label2, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(duty_label2, 200, 65);
+    lv_obj_set_pos(duty_label2, 180, 65);
     lv_label_set_recolor(duty_label2, true);
 
     fre_keyboard = lv_keyboard_create(lv_scr_act());
@@ -1201,18 +1194,18 @@ void pwm_init(void)
     pwm_btn = lv_btn_create(lv_scr_act());
     lv_obj_add_style(pwm_btn, &pwm_style, 0); // 将样式应用到矩形上
     lv_obj_set_size(pwm_btn, 69, 50);
-    lv_obj_set_pos(pwm_btn, 230, 30);
+    lv_obj_set_pos(pwm_btn, 210, 30);
     lv_obj_add_event_cb(pwm_btn, pwm_btn_event_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *pwm_btn_label = lv_label_create(pwm_btn);
     lv_obj_set_style_text_color(pwm_btn_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_align(pwm_btn_label, LV_ALIGN_CENTER, 0, 0);
-    lv_label_set_text(pwm_btn_label, "SET");
+    lv_label_set_text(pwm_btn_label, "OPEN");
     lv_obj_set_style_text_font(pwm_btn_label, &lv_font_montserrat_20, 0);
 }
 
 void uarthelper_init(void)
 {
-    btn_num = 7;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1221,7 +1214,7 @@ void uarthelper_init(void)
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect1, 50, 35);
-    lv_obj_set_pos(rounded_rect1, 26, 205);
+    lv_obj_set_pos(rounded_rect1, 6, 205);
     lv_obj_set_style_radius(rounded_rect1, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect1, lv_color_hex(0x696969), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect1_label1 = lv_label_create(rounded_rect1);                // 将文本标签添加到圆角矩形上
@@ -1237,7 +1230,7 @@ void uarthelper_init(void)
     lv_obj_t *rounded_rect2 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect2, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect2, 50, 35);
-    lv_obj_set_pos(rounded_rect2, 76, 205);
+    lv_obj_set_pos(rounded_rect2, 56, 205);
     lv_obj_set_style_radius(rounded_rect2, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect2, lv_color_hex(0xFFA500), LV_PART_MAIN); // 背景色为橙色
     lv_obj_t *rounded_rect2_label1 = lv_label_create(rounded_rect2);                // 将文本标签添加到圆角矩形上
@@ -1253,7 +1246,7 @@ void uarthelper_init(void)
     lv_obj_t *rounded_rect3 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect3, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect3, 50, 35);
-    lv_obj_set_pos(rounded_rect3, 126, 205);
+    lv_obj_set_pos(rounded_rect3, 106, 205);
     lv_obj_set_style_radius(rounded_rect3, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect3, lv_color_hex(0xFFA500), LV_PART_MAIN); // 背景色为橙色
     lv_obj_t *rounded_rect3_label1 = lv_label_create(rounded_rect3);                // 将文本标签添加到圆角矩形上
@@ -1269,30 +1262,31 @@ void uarthelper_init(void)
     lv_obj_t *volt_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label1, "#FFD700 ROW1#");       // 设置文本内容
     lv_obj_set_style_text_font(volt_label1, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(volt_label1, 200, 210);
+    lv_obj_set_pos(volt_label1, 180, 210);
     lv_label_set_recolor(volt_label1, true);
 
     lv_obj_t *volt_label2 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label2, "#00FF7F UART#");       // 设置文本内容
     lv_obj_set_style_text_font(volt_label2, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(volt_label2, 35, 32);
+    lv_obj_set_pos(volt_label2, 15, 32);
     lv_label_set_recolor(volt_label2, true);
 
     lv_obj_t *volt_label3 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label3, "#00FFFF baudRate#");   // 设置文本内容
     lv_obj_set_style_text_font(volt_label3, &lv_font_montserrat_18, 0);
-    lv_obj_set_pos(volt_label3, 190, 5);
+    lv_obj_set_pos(volt_label3, 170, 5);
     lv_label_set_recolor(volt_label3, true);
 
     uart_extarea = lv_textarea_create(lv_scr_act());
     lv_obj_set_size(uart_extarea, 269, 126);
-    lv_obj_set_pos(uart_extarea, 26, 75);
+    lv_obj_set_pos(uart_extarea, 6, 75);
     lv_textarea_set_placeholder_text(uart_extarea, "Use '\\n' as the end of the usart information");
 
     uart_list = lv_dropdown_create(lv_scr_act());
     lv_obj_set_size(uart_list, 105, 40);
-    lv_obj_set_pos(uart_list, 190, 30);
-    lv_dropdown_set_options(uart_list, "1200");
+    lv_obj_set_pos(uart_list, 170, 30);
+    lv_dropdown_set_options(uart_list, "");
+    lv_dropdown_add_option(uart_list, "1200", 0);
     lv_dropdown_add_option(uart_list, "2400", 1);
     lv_dropdown_add_option(uart_list, "4800", 2);
     lv_dropdown_add_option(uart_list, "9600", 3);
@@ -1303,7 +1297,7 @@ void uarthelper_init(void)
     lv_dropdown_add_option(uart_list, "128000", 8);
     lv_dropdown_add_option(uart_list, "230400", 9);
     lv_dropdown_add_option(uart_list, "256000", 10);
-    lv_dropdown_add_option(uart_list, "468000", 11);
+    lv_dropdown_add_option(uart_list, "460800", 11);
     lv_dropdown_add_option(uart_list, "921600", 12);
     lv_dropdown_set_selected(uart_list, 7);
 
@@ -1316,7 +1310,7 @@ void uarthelper_init(void)
     uart_btn = lv_btn_create(lv_scr_act());
     lv_obj_add_style(uart_btn, &uart_style, 0); // 将样式应用到矩形上
     lv_obj_set_size(uart_btn, 65, 52);
-    lv_obj_set_pos(uart_btn, 120, 20);
+    lv_obj_set_pos(uart_btn, 100, 20);
     lv_obj_add_event_cb(uart_btn, uart_btn_event_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *uart_btn_label = lv_label_create(uart_btn);
     lv_obj_set_style_text_color(uart_btn_label, lv_color_hex(0xFFFFFF), 0);
@@ -1327,7 +1321,7 @@ void uarthelper_init(void)
 
 void i2c_init(void)
 {
-    btn_num = 6;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1336,7 +1330,7 @@ void i2c_init(void)
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect1, 50, 35);
-    lv_obj_set_pos(rounded_rect1, 26, 205);
+    lv_obj_set_pos(rounded_rect1, 6, 205);
     lv_obj_set_style_radius(rounded_rect1, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect1, lv_color_hex(0x696969), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect1_label1 = lv_label_create(rounded_rect1);                // 将文本标签添加到圆角矩形上
@@ -1352,7 +1346,7 @@ void i2c_init(void)
     lv_obj_t *rounded_rect2 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect2, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect2, 50, 35);
-    lv_obj_set_pos(rounded_rect2, 76, 205);
+    lv_obj_set_pos(rounded_rect2, 56, 205);
     lv_obj_set_style_radius(rounded_rect2, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect2, lv_color_hex(0x1E90FF), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect2_label1 = lv_label_create(rounded_rect2);                // 将文本标签添加到圆角矩形上
@@ -1368,7 +1362,7 @@ void i2c_init(void)
     lv_obj_t *rounded_rect3 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect3, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect3, 50, 35);
-    lv_obj_set_pos(rounded_rect3, 126, 205);
+    lv_obj_set_pos(rounded_rect3, 106, 205);
     lv_obj_set_style_radius(rounded_rect3, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect3, lv_color_hex(0x1E90FF), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect3_label1 = lv_label_create(rounded_rect3);                // 将文本标签添加到圆角矩形上
@@ -1384,18 +1378,18 @@ void i2c_init(void)
     lv_obj_t *volt_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label1, "#FFD700 ROW1#");       // 设置文本内容
     lv_obj_set_style_text_font(volt_label1, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(volt_label1, 200, 210);
+    lv_obj_set_pos(volt_label1, 180, 210);
     lv_label_set_recolor(volt_label1, true);
 
     lv_obj_t *volt_label2 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label2, "#00FFFF I2C Device#"); // 设置文本内容
     lv_obj_set_style_text_font(volt_label2, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(volt_label2, 35, 26);
+    lv_obj_set_pos(volt_label2, 15, 26);
     lv_label_set_recolor(volt_label2, true);
 
     i2c_extarea = lv_textarea_create(lv_scr_act());
     lv_obj_set_size(i2c_extarea, 269, 120);
-    lv_obj_set_pos(i2c_extarea, 26, 75);
+    lv_obj_set_pos(i2c_extarea, 6, 75);
 
     static lv_style_t i2con_style;
     lv_style_init(&i2con_style);
@@ -1406,7 +1400,7 @@ void i2c_init(void)
     i2con = lv_btn_create(lv_scr_act());
     lv_obj_add_style(i2con, &i2con_style, 0); // 将样式应用到矩形上
     lv_obj_set_size(i2con, 90, 45);
-    lv_obj_set_pos(i2con, 200, 20);
+    lv_obj_set_pos(i2con, 180, 20);
     lv_obj_add_event_cb(i2con, i2conbtn_event_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *i2con_label = lv_label_create(i2con);
     lv_obj_set_style_text_color(i2con_label, lv_color_hex(0xFFFFFF), 0);
@@ -1417,7 +1411,7 @@ void i2c_init(void)
 
 void voltmeter_init(void)
 {
-    btn_num = 5;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
@@ -1425,11 +1419,11 @@ void voltmeter_init(void)
     digitalWrite(1, LOW);
     lv_obj_t *label1 = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_font(label1, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(label1, 115, 20);
+    lv_obj_set_pos(label1, 95, 20);
     updatelabel_timer1 = lv_timer_create(update_label_timer1, 100, label1);
     lv_obj_t *label2 = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_font(label2, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(label2, 220, 20);
+    lv_obj_set_pos(label2, 200, 20);
     lv_label_set_text(label2, "#FF0000 V#"); // 设置文本内容
     lv_label_set_recolor(label2, true);
 
@@ -1437,7 +1431,7 @@ void voltmeter_init(void)
     lv_obj_set_style_bg_color(volt_chart, lv_color_hex(0x303030), LV_PART_MAIN);
     lv_obj_set_style_line_color(volt_chart, lv_color_hex(0x696969), LV_PART_MAIN);
     lv_obj_set_size(volt_chart, 260, 140);
-    lv_obj_set_pos(volt_chart, 55, 60);
+    lv_obj_set_pos(volt_chart, 35, 60);
     lv_chart_set_point_count(volt_chart, 15);
     lv_chart_set_axis_tick(volt_chart, LV_CHART_AXIS_PRIMARY_Y, 4, 2, 6, 2, true, 30);
     lv_chart_set_range(volt_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 20);
@@ -1451,7 +1445,7 @@ void voltmeter_init(void)
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect1, 50, 35);
-    lv_obj_set_pos(rounded_rect1, 26, 205);
+    lv_obj_set_pos(rounded_rect1, 6, 205);
     lv_obj_set_style_radius(rounded_rect1, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect1, lv_color_hex(0x696969), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect1_label1 = lv_label_create(rounded_rect1);                // 将文本标签添加到圆角矩形上
@@ -1467,7 +1461,7 @@ void voltmeter_init(void)
     lv_obj_t *rounded_rect2 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect2, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect2, 50, 35);
-    lv_obj_set_pos(rounded_rect2, 76, 205);
+    lv_obj_set_pos(rounded_rect2, 56, 205);
     lv_obj_set_style_radius(rounded_rect2, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect2, lv_color_hex(0x8B0000), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect2_label1 = lv_label_create(rounded_rect2);                // 将文本标签添加到圆角矩形上
@@ -1483,13 +1477,13 @@ void voltmeter_init(void)
     lv_obj_t *volt_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label1, "#FFD700 ROW1#");       // 设置文本内容
     lv_obj_set_style_text_font(volt_label1, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(volt_label1, 200, 210);
+    lv_obj_set_pos(volt_label1, 180, 210);
     lv_label_set_recolor(volt_label1, true);
 }
 
 void DSO_init(void)
 {
-    btn_num = 4;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1499,7 +1493,7 @@ void DSO_init(void)
 
     DSO_chart = lv_chart_create(lv_scr_act());
     lv_obj_set_size(DSO_chart, 269, 165);
-    lv_obj_set_pos(DSO_chart, 26, 30);
+    lv_obj_set_pos(DSO_chart, 6, 30);
     lv_obj_set_style_bg_color(DSO_chart, lv_color_hex(0x303030), LV_PART_MAIN);
     lv_obj_set_style_line_color(DSO_chart, lv_color_hex(0x696969), LV_PART_MAIN);
     lv_chart_set_point_count(DSO_chart, 64);
@@ -1516,32 +1510,32 @@ void DSO_init(void)
     lv_obj_t *max_label = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_color(max_label, lv_color_hex(0xFF0000), 0);
     lv_obj_set_style_text_font(max_label, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(max_label, 30, 10);
+    lv_obj_set_pos(max_label, 10, 10);
     lv_label_set_text(max_label, "max"); // 设置文本内容
     lv_obj_t *maxValue_label = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_color(maxValue_label, lv_color_hex(0xFF0000), 0);
     lv_obj_set_style_text_font(maxValue_label, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(maxValue_label, 75, 10);
+    lv_obj_set_pos(maxValue_label, 55, 10);
 
     lv_obj_t *min_label = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_color(min_label, lv_color_hex(0x00FF7F), 0);
     lv_obj_set_style_text_font(min_label, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(min_label, 118, 10);
+    lv_obj_set_pos(min_label, 98, 10);
     lv_label_set_text(min_label, "min"); // 设置文本内容
     lv_obj_t *minValue_label = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_color(minValue_label, lv_color_hex(0x00FF7F), 0);
     lv_obj_set_style_text_font(minValue_label, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(minValue_label, 160, 10);
+    lv_obj_set_pos(minValue_label, 140, 10);
 
     lv_obj_t *vpp_label = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_color(vpp_label, lv_color_hex(0x00FFFF), 0);
     lv_obj_set_style_text_font(vpp_label, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(vpp_label, 205, 10);
+    lv_obj_set_pos(vpp_label, 185, 10);
     lv_label_set_text(vpp_label, "vpp"); // 设置文本内容
     lv_obj_t *peakToPeakValue_label = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_color(peakToPeakValue_label, lv_color_hex(0x00FFFF), 0);
     lv_obj_set_style_text_font(peakToPeakValue_label, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(peakToPeakValue_label, 245, 10);
+    lv_obj_set_pos(peakToPeakValue_label, 225, 10);
 
     DSO_update_timer1 = lv_timer_create(DSO_update_maxValue_timer, 50, maxValue_label);
     DSO_update_timer2 = lv_timer_create(DSO_update_minValue_timer, 50, minValue_label);
@@ -1550,7 +1544,7 @@ void DSO_init(void)
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect1, 50, 35);
-    lv_obj_set_pos(rounded_rect1, 26, 205);
+    lv_obj_set_pos(rounded_rect1, 6, 205);
     lv_obj_set_style_radius(rounded_rect1, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect1, lv_color_hex(0x696969), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect1_label1 = lv_label_create(rounded_rect1);                // 将文本标签添加到圆角矩形上
@@ -1566,7 +1560,7 @@ void DSO_init(void)
     lv_obj_t *rounded_rect2 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect2, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect2, 50, 35);
-    lv_obj_set_pos(rounded_rect2, 76, 205);
+    lv_obj_set_pos(rounded_rect2, 56, 205);
     lv_obj_set_style_radius(rounded_rect2, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect2, lv_color_hex(0xFF8C00), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect2_label1 = lv_label_create(rounded_rect2);                // 将文本标签添加到圆角矩形上
@@ -1582,19 +1576,19 @@ void DSO_init(void)
     lv_obj_t *volt_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label1, "#FFD700 ROW1#");       // 设置文本内容
     lv_obj_set_style_text_font(volt_label1, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(volt_label1, 135, 210);
+    lv_obj_set_pos(volt_label1, 115, 210);
     lv_label_set_recolor(volt_label1, true);
 
     lv_obj_t *volt_label2 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label2, "#FFD700 0.55v/Div#");  // 设置文本内容
     lv_obj_set_style_text_font(volt_label2, &lv_font_montserrat_18, 0);
-    lv_obj_set_pos(volt_label2, 210, 211);
+    lv_obj_set_pos(volt_label2, 190, 211);
     lv_label_set_recolor(volt_label2, true);
 }
 
 void wirelessuart_init(void)
 {
-    btn_num = 3;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1603,7 +1597,7 @@ void wirelessuart_init(void)
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect1, 50, 35);
-    lv_obj_set_pos(rounded_rect1, 26, 205);
+    lv_obj_set_pos(rounded_rect1, 6, 205);
     lv_obj_set_style_radius(rounded_rect1, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect1, lv_color_hex(0x696969), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect1_label1 = lv_label_create(rounded_rect1);                // 将文本标签添加到圆角矩形上
@@ -1619,7 +1613,7 @@ void wirelessuart_init(void)
     lv_obj_t *rounded_rect2 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect2, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect2, 50, 35);
-    lv_obj_set_pos(rounded_rect2, 76, 205);
+    lv_obj_set_pos(rounded_rect2, 56, 205);
     lv_obj_set_style_radius(rounded_rect2, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect2, lv_color_hex(0xFFA500), LV_PART_MAIN); // 背景色为橙色
     lv_obj_t *rounded_rect2_label1 = lv_label_create(rounded_rect2);                // 将文本标签添加到圆角矩形上
@@ -1635,7 +1629,7 @@ void wirelessuart_init(void)
     lv_obj_t *rounded_rect3 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect3, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect3, 50, 35);
-    lv_obj_set_pos(rounded_rect3, 126, 205);
+    lv_obj_set_pos(rounded_rect3, 106, 205);
     lv_obj_set_style_radius(rounded_rect3, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect3, lv_color_hex(0xFFA500), LV_PART_MAIN); // 背景色为橙色
     lv_obj_t *rounded_rect3_label1 = lv_label_create(rounded_rect3);                // 将文本标签添加到圆角矩形上
@@ -1651,26 +1645,27 @@ void wirelessuart_init(void)
     lv_obj_t *volt_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label1, "#FFD700 ROW1#");       // 设置文本内容
     lv_obj_set_style_text_font(volt_label1, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(volt_label1, 200, 210);
+    lv_obj_set_pos(volt_label1, 180, 210);
     lv_label_set_recolor(volt_label1, true);
 
     lv_obj_t *volt_label2 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_obj_set_style_text_color(volt_label2, lv_color_hex(0x1E90FF), 0);
     lv_label_set_text(volt_label2, LV_SYMBOL_BLUETOOTH "BLE"); // 设置文本内容
     lv_obj_set_style_text_font(volt_label2, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(volt_label2, 26, 32);
+    lv_obj_set_pos(volt_label2, 6, 32);
     lv_label_set_recolor(volt_label2, true);
 
     lv_obj_t *volt_label3 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(volt_label3, "#00FFFF baudRate#");   // 设置文本内容
     lv_obj_set_style_text_font(volt_label3, &lv_font_montserrat_18, 0);
-    lv_obj_set_pos(volt_label3, 190, 5);
+    lv_obj_set_pos(volt_label3, 170, 5);
     lv_label_set_recolor(volt_label3, true);
 
     wireless_uart_list = lv_dropdown_create(lv_scr_act());
     lv_obj_set_size(wireless_uart_list, 105, 40);
-    lv_obj_set_pos(wireless_uart_list, 190, 30);
-    lv_dropdown_set_options(wireless_uart_list, "1200");
+    lv_obj_set_pos(wireless_uart_list, 170, 30);
+    lv_dropdown_set_options(wireless_uart_list, "");
+    lv_dropdown_add_option(wireless_uart_list, "1200", 0);
     lv_dropdown_add_option(wireless_uart_list, "2400", 1);
     lv_dropdown_add_option(wireless_uart_list, "4800", 2);
     lv_dropdown_add_option(wireless_uart_list, "9600", 3);
@@ -1681,13 +1676,13 @@ void wirelessuart_init(void)
     lv_dropdown_add_option(wireless_uart_list, "128000", 8);
     lv_dropdown_add_option(wireless_uart_list, "230400", 9);
     lv_dropdown_add_option(wireless_uart_list, "256000", 10);
-    lv_dropdown_add_option(wireless_uart_list, "468000", 11);
+    lv_dropdown_add_option(wireless_uart_list, "460800", 11);
     lv_dropdown_add_option(wireless_uart_list, "921600", 12);
     lv_dropdown_set_selected(wireless_uart_list, 7);
 
     wireless_uart_extarea = lv_textarea_create(lv_scr_act());
     lv_obj_set_size(wireless_uart_extarea, 269, 120);
-    lv_obj_set_pos(wireless_uart_extarea, 26, 75);
+    lv_obj_set_pos(wireless_uart_extarea, 6, 75);
     lv_textarea_set_placeholder_text(wireless_uart_extarea, "Use '\\n' as the end of the usart information");
 
     static lv_style_t wireless_uart_style;
@@ -1699,7 +1694,7 @@ void wirelessuart_init(void)
     wireless_uart_btn = lv_btn_create(lv_scr_act());
     lv_obj_add_style(wireless_uart_btn, &wireless_uart_style, 0); // 将样式应用到矩形上
     lv_obj_set_size(wireless_uart_btn, 65, 52);
-    lv_obj_set_pos(wireless_uart_btn, 120, 20);
+    lv_obj_set_pos(wireless_uart_btn, 100, 20);
     lv_obj_add_event_cb(wireless_uart_btn, wireless_uart_btn_event_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *wireless_uart_btn_label = lv_label_create(wireless_uart_btn);
     lv_obj_set_style_text_color(wireless_uart_btn_label, lv_color_hex(0xFFFFFF), 0);
@@ -1710,7 +1705,7 @@ void wirelessuart_init(void)
 
 void FREcount_init(void)
 {
-    btn_num = 2;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
@@ -1721,7 +1716,7 @@ void FREcount_init(void)
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect1, 50, 35);
-    lv_obj_set_pos(rounded_rect1, 26, 205);
+    lv_obj_set_pos(rounded_rect1, 6, 205);
     lv_obj_set_style_radius(rounded_rect1, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect1, lv_color_hex(0x696969), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect1_label1 = lv_label_create(rounded_rect1);                // 将文本标签添加到圆角矩形上
@@ -1737,7 +1732,7 @@ void FREcount_init(void)
     lv_obj_t *rounded_rect2 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect2, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect2, 50, 35);
-    lv_obj_set_pos(rounded_rect2, 76, 205);
+    lv_obj_set_pos(rounded_rect2, 56, 205);
     lv_obj_set_style_radius(rounded_rect2, 5, LV_PART_MAIN);                        // 圆角半径20
     lv_obj_set_style_bg_color(rounded_rect2, lv_color_hex(0x8B0000), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect2_label1 = lv_label_create(rounded_rect2);                // 将文本标签添加到圆角矩形上
@@ -1753,31 +1748,31 @@ void FREcount_init(void)
     lv_obj_t *FREcount_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(FREcount_label1, "#FFD700 ROW1#");       // 设置文本内容
     lv_obj_set_style_text_font(FREcount_label1, &lv_font_montserrat_20, 0);
-    lv_obj_set_pos(FREcount_label1, 200, 210);
+    lv_obj_set_pos(FREcount_label1, 180, 210);
     lv_label_set_recolor(FREcount_label1, true);
 
     lv_obj_t *FREcount_label2 = lv_label_create(lv_scr_act());        // 将文本标签添加到圆角矩形上
     lv_label_set_text(FREcount_label2, "#00FFFF Frequency Counter#"); // 设置文本内容
     lv_obj_set_style_text_font(FREcount_label2, &lv_font_montserrat_24, 0);
-    lv_obj_set_pos(FREcount_label2, 35, 26);
+    lv_obj_set_pos(FREcount_label2, 15, 26);
     lv_label_set_recolor(FREcount_label2, true);
 
     FRE_label = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_font(FRE_label, &lv_font_montserrat_42, 0);
-    lv_obj_set_pos(FRE_label, 50, 100);
+    lv_obj_set_pos(FRE_label, 30, 100);
     lv_label_set_text(FRE_label, "0");
     FRE_label_update_timer = lv_timer_create(FRE_label_update, 1000, NULL);
 
     lv_obj_t *Hz_label = lv_label_create(lv_scr_act());
     lv_obj_set_style_text_font(Hz_label, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(Hz_label, 256, 110);
+    lv_obj_set_pos(Hz_label, 236, 110);
     lv_label_set_text(Hz_label, "#FF0000 Hz#"); // 设置文本内容
     lv_label_set_recolor(Hz_label, true);
 }
 
 void readme_init(void)
 {
-    btn_num = 1;
+
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
@@ -1795,4 +1790,18 @@ void ui_init(void)
     // 设置显示主题
     lv_theme_default_init(NULL, lv_color_hex(0x000000), lv_color_hex(0xFF0000), LV_THEME_DEFAULT_DARK, NULL);
     create_boot_animation();
+
+    // lv_obj_set_style_border_color(lv_scr_act(), lv_color_white(), LV_PART_MAIN | LV_STATE_DEFAULT);
+    // lv_obj_set_style_border_width(lv_scr_act(), 1, LV_PART_MAIN | LV_STATE_DEFAULT);
+    // lv_obj_set_style_border_opa(lv_scr_act(), LV_OPA_100, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    // lv_obj_t* obj = lv_obj_create(lv_scr_act());
+    // lv_obj_set_style_border_color(obj, lv_color_white(), LV_PART_MAIN | LV_STATE_DEFAULT);
+    // lv_obj_set_style_border_width(obj, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
+    // lv_obj_set_style_border_opa(obj, LV_OPA_100, LV_PART_MAIN | LV_STATE_DEFAULT);
+    // lv_obj_set_size(obj, lv_obj_get_width(lv_scr_act()), lv_obj_get_height(lv_scr_act()));
+
+    // lv_obj_t *p_label = lv_label_create(obj);
+    // lv_obj_align(p_label, LV_ALIGN_CENTER, 0, 0);
+    // lv_label_set_text(p_label, "Hello World");
 }

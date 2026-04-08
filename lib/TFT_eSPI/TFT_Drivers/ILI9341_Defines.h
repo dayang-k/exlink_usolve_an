@@ -3,7 +3,7 @@
 
 #if defined (ILI9341_DRIVER) || defined (ILI9341_2_DRIVER)
   #define TFT_WIDTH  240
-  #define TFT_HEIGHT 320
+  #define TFT_HEIGHT 296
 #elif defined (ILI9342_DRIVER)
   #define TFT_WIDTH  320
   #define TFT_HEIGHT 240
