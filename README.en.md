@@ -1,36 +1,135 @@
-# exlink_usolve
+# Exlink Usolve Firmware
 
-#### Description
-Exlink优化版
+This repository contains the firmware for an `ESP32-S3` based multi-tool device built with `Arduino`, `LVGL`, and `PlatformIO`. The current workspace includes power control, PWM, servo control, UART/BLE/I2C/SPI helper pages, voltmeter, simple oscilloscope, frequency counter, settings, and a 2048 game.
 
-#### Software Architecture
-Software architecture description
+## Project Origin
 
-#### Installation
+- Original author / reference project:
+  [OSHWHub - gai-jin-xin Exlink multi-function debugger split stack board](https://oshwhub.com/expert/gai-jin-xin-exlink-duo-gong-neng-diao-shi-qi-fen-li-die-ban)
+- Hardware page for this project:
+  [OSHWHub - usolve/exlink_0603](https://oshwhub.com/usolve/exlink_0603)
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+## Features
 
-#### Instructions
+- `Pin Map`: quick connector reference
+- `DC POWER`: adjustable output with `11V / 5V / 3V3` presets
+- `PWM OUT`: configurable PWM output
+- `Servo Ctrl`: slider/button based servo control
+- `UART HELPER`: USB-to-`UART0` bridge
+- `I2C`: `Bridge` and `Listen` modes
+- `SPI`: command mode and RAW mode bridge
+- `Voltmeter`: live voltage/current/power view
+- `DSO`: lightweight waveform display with `max / min / vpp`
+- `BLE`: `UART / I2C Bridge / I2C Listen / SPI` backend selection
+- `Frequency Counter`: input frequency display in `Hz`
+- `2048`: local touch-controlled mini game
+- `Settings`: persistent configuration page
+- `Device INFO`: currently a placeholder page
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+## Toolchain
 
-#### Contribution
+- MCU: `ESP32-S3`
+- Framework: `Arduino`
+- GUI: `LVGL`
+- Display driver: `TFT_eSPI`
+- Touch driver: `Arduino-CST816T-Library`
+- Power monitor: `INA`
+- Build system: `PlatformIO`
 
-1.  Fork the repository
-2.  Create Feat_xxx branch
-3.  Commit your code
-4.  Create Pull Request
+Current `platformio.ini`:
 
+- `board = esp32-s3-devkitc-1`
+- `platform = espressif32 @ 6.5.0`
+- `framework = arduino`
+- `board_build.arduino.partitions = my.csv`
+- `board_upload.flash_size = 16MB`
 
-#### Gitee Feature
+## Build And Flash
 
-1.  You can use Readme\_XXX.md to support different languages, such as Readme\_en.md, Readme\_zh.md
-2.  Gitee blog [blog.gitee.com](https://blog.gitee.com)
-3.  Explore open source project [https://gitee.com/explore](https://gitee.com/explore)
-4.  The most valuable open source project [GVP](https://gitee.com/gvp)
-5.  The manual of Gitee [https://gitee.com/help](https://gitee.com/help)
-6.  The most popular members  [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+### Build
+
+```powershell
+platformio run
+```
+
+### Upload
+
+```powershell
+platformio run -t upload
+```
+
+### Serial Monitor
+
+```powershell
+platformio device monitor -b 115200
+```
+
+Notes:
+
+- Early boot logs are sent to `UART0`.
+- After UI initialization, runtime logs are routed to `USBSerial`.
+- Bridge pages may temporarily disable or reroute debug output to keep data channels clean.
+
+## Navigation
+
+- Use the touchscreen to enter pages from the main menu.
+- Most pages support swipe-right to go back.
+- Long press also returns to the main menu.
+- Physical keys:
+  - `RIGHT`: next menu item
+  - `LEFT`: previous menu item
+  - `PUSH`: enter/confirm
+  - long press `PUSH`: go back
+
+## Common Connector Reference
+
+User-facing labels follow the UI:
+
+- Power output: `ROW1 pin1 = GND`, `ROW1 pin2 = OUT`
+- Voltmeter: `ROW1 pin1 = GND`, `ROW1 pin2 = VIN`
+- PWM: `ROW1 pin1 = GND`, `ROW1 pin6 = PWM`
+- Servo: `ROW1 pin1 = GND`, `ROW1 pin6 = SER`
+- Frequency counter: `ROW1 pin1 = GND`, `ROW1 pin6 = IN`
+- DSO: `ROW1 pin1 = GND`, `ROW1 pin5 = IN`
+- UART / BLE UART backend: `ROW1 pin1 = GND`, `ROW1 pin12 = RX`, `ROW1 pin13 = TX`
+- I2C: `ROW1 pin1 = GND`, `ROW1 pin7 = SCL`, `ROW1 pin8 = SDA`
+- SPI: `ROW1 pin1 = GND`, `ROW1 pin7 = CLK`, `ROW1 pin8 = CS`, `ROW1 pin12 = MISO`, `ROW1 pin13 = MOSI`
+
+Be aware that several pages share the same physical pins and should not be used at the same time.
+
+## Persistent Settings
+
+The firmware stores the following values in `Preferences`:
+
+- power preset raw values
+- default boot preset
+- PWM frequency and duty cycle
+- servo angle
+- buzzer percentage
+- serial baud rate
+
+## Project Layout
+
+```text
+.
+|-- src/              application logic, UI, events, 2048 game
+|-- lib/              local libraries
+|-- include/          headers
+|-- test/             tests and experiments
+|-- platformio.ini    PlatformIO config
+|-- my.csv            partition table
+|-- README.md         Chinese overview
+|-- README.en.md      English overview
+`-- 操作文档.md        detailed Chinese operation guide
+```
+
+## More Documentation
+
+- Chinese operation guide: [`操作文档.md`](./操作文档.md)
+- Chinese overview: [`README.md`](./README.md)
+
+## Notes
+
+- The BLE advertising name is currently `Exlink`.
+- The `Device INFO` page is still a placeholder.
+- When using third-party serial tools, disable `DTR` and `RTS` to avoid accidental bootloader entry.

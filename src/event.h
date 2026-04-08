@@ -4,6 +4,7 @@
 extern int mcp4107_flag;
 extern int pwm_flag;
 extern int i2cscan_flag;
+extern int spi_bridge_flag;
 extern int uart_helper_flag;
 extern int BluetoothSerial_flag;
 extern int FREcount_flag;
@@ -18,6 +19,10 @@ extern lv_obj_t *btn7;
 extern lv_obj_t *btn8;
 extern lv_obj_t *btn9;
 extern lv_obj_t *btn10;
+extern lv_obj_t *btn11;
+extern lv_obj_t *btn12;
+extern lv_obj_t *btn13;
+extern lv_obj_t *btn14;
 
 void ui_event_Screen1(lv_event_t *e);
 extern lv_obj_t *ui_Screen1;
@@ -42,13 +47,16 @@ void btn7_event_cb(lv_event_t *e);
 void btn8_event_cb(lv_event_t *e);
 void btn9_event_cb(lv_event_t *e);
 void btn10_event_cb(lv_event_t *e);
+void btn11_event_cb(lv_event_t *e);
+void btn12_event_cb(lv_event_t *e);
+void btn13_event_cb(lv_event_t *e);
+void btn14_event_cb(lv_event_t *e);
 
 void i2conbtn_event_cb(lv_event_t *e);
+void spiconbtn_event_cb(lv_event_t *e);
 
 void poweronbtn_event_cb(lv_event_t *e);
 void pwm_btn_event_cb(lv_event_t *e);
-void fre_event_cb(lv_event_t * e);
-void duty_event_cb(lv_event_t * e);
 void wireless_uart_btn_event_cb(lv_event_t *e);
 
 void VUPbtn_event_cb(lv_event_t *e);
@@ -56,6 +64,12 @@ void VDOWNbtn_event_cb(lv_event_t *e);
 void V11btn_event_cb(lv_event_t *e);
 void V5btn_event_cb(lv_event_t *e);
 void V3btn_event_cb(lv_event_t *e);
+void save_11v_preset_event_cb(lv_event_t *e);
+void save_5v_preset_event_cb(lv_event_t *e);
+void save_3v3_preset_event_cb(lv_event_t *e);
+void save_default_preset_event_cb(lv_event_t *e);
+void buzzer_apply_event_cb(lv_event_t *e);
+void settings_open_event_cb(lv_event_t *e);
 void uart_btn_event_cb(lv_event_t *e);
 void event_handler_back(lv_event_t *e);
 void longpress_event_handler_back(lv_event_t *e);
@@ -63,6 +77,15 @@ void longpress_event_handler_back(lv_event_t *e);
 void keyboard_event_handler(lv_event_t *e);
 void fretext_event_handler(lv_event_t *e);
 void dutytext_event_handler(lv_event_t *e);
+void buzzertext_event_handler(lv_event_t *e);
+void power_value_text_event_handler(lv_event_t *e);
+void servo_angle_event_cb(lv_event_t *e);
+void servo_slider_event_cb(lv_event_t *e);
+void servo_minus_event_cb(lv_event_t *e);
+void servo_plus_event_cb(lv_event_t *e);
+void servo_preset_0_event_cb(lv_event_t *e);
+void servo_preset_center_event_cb(lv_event_t *e);
+void servo_preset_180_event_cb(lv_event_t *e);
 void clear_keyboard_event_handler(lv_event_t *e);
 
 void slider_event_cb(lv_event_t *e);

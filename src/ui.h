@@ -19,7 +19,6 @@ extern "C"
 #endif
 
     extern int ina266_flag;
-    extern int btn_num;
     char batStr[20];
     lv_obj_t *btn1;
     lv_obj_t *btn2;
@@ -31,6 +30,10 @@ extern "C"
     lv_obj_t *btn8;
     lv_obj_t *btn9;
     lv_obj_t *btn10;
+    lv_obj_t *btn11;
+    lv_obj_t *btn12;
+    lv_obj_t *btn13;
+    lv_obj_t *btn14;
     lv_obj_t *bat_label;
 
     lv_obj_t *ui_Screen1;
@@ -53,12 +56,25 @@ extern "C"
     lv_obj_t *poweron_label;
     lv_obj_t *fre;
     lv_obj_t *duty;
+    lv_obj_t *buzzer_volume;
+    lv_obj_t *power_value_11v;
+    lv_obj_t *power_value_5v;
+    lv_obj_t *power_value_3v3;
+    lv_obj_t *power_value_default;
+    lv_obj_t *servo_slider;
+    lv_obj_t *servo_angle_text;
     lv_obj_t *fre_keyboard;
     lv_obj_t *duty_keyboard;
+    lv_obj_t *buzzer_keyboard;
+    lv_obj_t *power_keyboard;
+    lv_obj_t *servo_keyboard;
     extern lv_indev_t *indev_keypad;
     lv_group_t *group;
     lv_obj_t *i2c_extarea;
     lv_obj_t *i2con;
+    lv_obj_t *i2c_mode_list;
+    lv_obj_t *spi_extarea;
+    lv_obj_t *spicon;
     lv_obj_t *uart_extarea;
     lv_obj_t *wireless_uart_extarea;
     lv_obj_t *pwm_btn;
@@ -82,6 +98,16 @@ extern "C"
     extern char voltageStr[20], currentStr[20], powerStr[20], mAHStr[20];
     extern char maxValueStr[20], minValueStr[20], peakToPeakValueStr[20];
     extern char freqencyStr[20];
+    extern float buzzer_volume_percent;
+    extern int pwm_Freq;
+    extern int pwm_Duty;
+    extern long currentBaudRate;
+    extern int servo_flag;
+    extern int servo_angle;
+    extern int power_preset_11v;
+    extern int power_preset_5v;
+    extern int power_preset_3v3;
+    extern int power_boot_preset;
     lv_timer_t *adddata_timer;
     lv_timer_t *adddata_timer2;
 
@@ -96,6 +122,9 @@ extern "C"
     lv_obj_t *FRE_label;
 
     lv_obj_t *slider;
+    extern bool menu_slider_syncing;
+    extern int menu_selected_index;
+    extern int menu_saved_scroll_y;
 
     LV_IMG_DECLARE(ui_img_game3_png);
     LV_IMG_DECLARE(Exlink_png);
@@ -104,6 +133,7 @@ extern "C"
     LV_IMG_DECLARE(pwm_png);
     LV_IMG_DECLARE(usarthelper_png);
     LV_IMG_DECLARE(i2c_png);
+    LV_IMG_DECLARE(spi_placeholder_png);
     LV_IMG_DECLARE(voltmeter_png);
     LV_IMG_DECLARE(DSO_png);
     LV_IMG_DECLARE(wireless_png);
@@ -111,21 +141,30 @@ extern "C"
     LV_IMG_DECLARE(pwmint_png);
     LV_IMG_DECLARE(FREcounter_png);
     LV_IMG_DECLARE(kobe_png);
+    LV_IMG_DECLARE(settings_png);
+    LV_IMG_DECLARE(servo_png);
 
     void create_boot_animation(void);
     void my_gui(void);
     void ui_Screen1_screen_init(void);
     void ui_init(void);
+    void save_menu_state(void);
     void pinmap_init(void);
     void power_init(void);
     void pwm_init(void);
+    void servo_init(void);
     void uarthelper_init(void);
     void i2c_init(void);
+    void spi_init(void);
     void voltmeter_init(void);
     void DSO_init(void);
     void wirelessuart_init(void);
     void FREcount_init(void);
+    void settings_init(void);
     void readme_init(void);
+    void game2048_init(void);
+    void save_persistent_settings(void);
+    void load_persistent_settings(void);
 
 #ifdef __cplusplus
 } /*extern "C"*/
