@@ -1,4 +1,4 @@
-# Exlink Usolve Firmware
+# Exlink
 
 This repository contains the firmware for an `ESP32-S3` based multi-tool device built with `Arduino`, `LVGL`, and `PlatformIO`. The current workspace includes power control, PWM, servo control, UART/BLE/I2C/SPI helper pages, voltmeter, simple oscilloscope, frequency counter, settings, and a 2048 game.
 
@@ -6,6 +6,8 @@ This repository contains the firmware for an `ESP32-S3` based multi-tool device 
 
 - Original author / reference project:
   [OSHWHub - gai-jin-xin Exlink multi-function debugger split stack board](https://oshwhub.com/expert/gai-jin-xin-exlink-duo-gong-neng-diao-shi-qi-fen-li-die-ban)
+- Original open-source repository:
+  [GitHub - physicsexpert/Exlink_Tool](https://github.com/physicsexpert/Exlink_Tool)
 - Hardware page for this project:
   [OSHWHub - usolve/exlink_0603](https://oshwhub.com/usolve/exlink_0603)
 
@@ -24,7 +26,6 @@ This repository contains the firmware for an `ESP32-S3` based multi-tool device 
 - `Frequency Counter`: input frequency display in `Hz`
 - `2048`: local touch-controlled mini game
 - `Settings`: persistent configuration for power presets, buzzer, log routing, and `BLE+USB` linkage
-- `Device INFO`: live snapshot of build info, serial settings, log configuration, and key runtime parameters
 
 ## Toolchain
 
@@ -133,5 +134,4 @@ The firmware stores the following values in `Preferences`:
 ## Notes
 
 - The BLE advertising name is currently `Exlink`.
-- The `Device INFO` page now provides a quick on-device snapshot for field debugging.
 - When using third-party serial tools, disable `DTR` and `RTS` to avoid accidental bootloader entry.

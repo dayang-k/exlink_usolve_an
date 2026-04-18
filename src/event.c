@@ -767,95 +767,66 @@ void keyboard_event_handler(lv_event_t *e)
     lv_obj_t *target = lv_event_get_target(e);   /* 获取触发源 */
 }
 
-void fretext_event_handler(lv_event_t *e)
+static void hide_all_soft_keyboards(void)
 {
-
-    // 显示键盘
-    lv_obj_clear_flag(fre_keyboard, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(duty_keyboard, LV_OBJ_FLAG_HIDDEN);
-    if (buzzer_keyboard)
-    {
-        lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (power_keyboard)
-    {
-        lv_obj_add_flag(power_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (servo_keyboard)
-    {
-        lv_obj_add_flag(servo_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-}
-
-void dutytext_event_handler(lv_event_t *e)
-{
-
-    // 显示键盘
-    lv_obj_clear_flag(duty_keyboard, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(fre_keyboard, LV_OBJ_FLAG_HIDDEN);
-    if (buzzer_keyboard)
-    {
-        lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (power_keyboard)
-    {
-        lv_obj_add_flag(power_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (servo_keyboard)
-    {
-        lv_obj_add_flag(servo_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-}
-
-void buzzertext_event_handler(lv_event_t *e)
-{
-    if (buzzer_keyboard)
-    {
-        lv_keyboard_set_textarea(buzzer_keyboard, buzzer_volume);
-        lv_obj_clear_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
     if (fre_keyboard)
     {
+        lv_keyboard_set_textarea(fre_keyboard, NULL);
         lv_obj_add_flag(fre_keyboard, LV_OBJ_FLAG_HIDDEN);
     }
     if (duty_keyboard)
     {
+        lv_keyboard_set_textarea(duty_keyboard, NULL);
         lv_obj_add_flag(duty_keyboard, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (buzzer_keyboard)
+    {
+        lv_keyboard_set_textarea(buzzer_keyboard, NULL);
+        lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
     }
     if (power_keyboard)
     {
+        lv_keyboard_set_textarea(power_keyboard, NULL);
         lv_obj_add_flag(power_keyboard, LV_OBJ_FLAG_HIDDEN);
     }
     if (servo_keyboard)
     {
+        lv_keyboard_set_textarea(servo_keyboard, NULL);
         lv_obj_add_flag(servo_keyboard, LV_OBJ_FLAG_HIDDEN);
     }
+}
+
+static void show_keyboard_for_textarea(lv_obj_t *keyboard, lv_obj_t *textarea)
+{
+    if (keyboard == NULL || textarea == NULL)
+    {
+        return;
+    }
+
+    hide_all_soft_keyboards();
+    lv_keyboard_set_textarea(keyboard, textarea);
+    lv_obj_clear_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
+}
+
+void fretext_event_handler(lv_event_t *e)
+{
+    show_keyboard_for_textarea(fre_keyboard, fre);
+}
+
+void dutytext_event_handler(lv_event_t *e)
+{
+    show_keyboard_for_textarea(duty_keyboard, duty);
+}
+
+void buzzertext_event_handler(lv_event_t *e)
+{
+    show_keyboard_for_textarea(buzzer_keyboard, buzzer_volume);
 }
 
 void power_value_text_event_handler(lv_event_t *e)
 {
     lv_obj_t *target = lv_event_get_target(e);
-    if (power_keyboard)
-    {
-        lv_keyboard_set_textarea(power_keyboard, target);
-        lv_obj_clear_flag(power_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (fre_keyboard)
-    {
-        lv_obj_add_flag(fre_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (duty_keyboard)
-    {
-        lv_obj_add_flag(duty_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (buzzer_keyboard)
-    {
-        lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (servo_keyboard)
-    {
-        lv_obj_add_flag(servo_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
+    show_keyboard_for_textarea(power_keyboard, target);
 }
 
 void servo_angle_event_cb(lv_event_t *e)
@@ -864,27 +835,7 @@ void servo_angle_event_cb(lv_event_t *e)
 
     if (code == LV_EVENT_CLICKED)
     {
-        if (servo_keyboard)
-        {
-            lv_keyboard_set_textarea(servo_keyboard, servo_angle_text);
-            lv_obj_clear_flag(servo_keyboard, LV_OBJ_FLAG_HIDDEN);
-        }
-        if (fre_keyboard)
-        {
-            lv_obj_add_flag(fre_keyboard, LV_OBJ_FLAG_HIDDEN);
-        }
-        if (duty_keyboard)
-        {
-            lv_obj_add_flag(duty_keyboard, LV_OBJ_FLAG_HIDDEN);
-        }
-        if (buzzer_keyboard)
-        {
-            lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
-        }
-        if (power_keyboard)
-        {
-            lv_obj_add_flag(power_keyboard, LV_OBJ_FLAG_HIDDEN);
-        }
+        show_keyboard_for_textarea(servo_keyboard, servo_angle_text);
         return;
     }
 

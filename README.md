@@ -1,4 +1,4 @@
-# Exlink Usolve Firmware
+# Exlink 
 
 基于 `ESP32-S3`、`Arduino`、`LVGL` 和 `PlatformIO` 的多功能调试终端固件。当前版本已经把电源控制、PWM、舵机、UART、BLE、I2C、SPI、电压/电流监测、示波显示、频率计、设置页和 2048 小游戏整合到一套触屏 UI 里。
 
@@ -6,6 +6,8 @@
 
 - 原始项目 / 原作者参考页面：
   [OSHWHub - gai-jin-xin Exlink 多功能调试器分离叠板](https://oshwhub.com/expert/gai-jin-xin-exlink-duo-gong-neng-diao-shi-qi-fen-li-die-ban)
+- 原项目开源仓库：
+  [GitHub - physicsexpert/Exlink_Tool](https://github.com/physicsexpert/Exlink_Tool)
 - 本项目硬件链接：
   [OSHWHub - usolve/exlink_0603](https://oshwhub.com/usolve/exlink_0603)
 
@@ -24,7 +26,6 @@
 - `Frequency Counter`：读取输入频率并以 `Hz` 显示。
 - `2048`：触屏滑动或按钮控制的 2048 小游戏。
 - `Settings`：集中管理电源预设、蜂鸣器、日志输出和 `BLE+USB` 联动等持久化配置。
-- `Device INFO`：显示当前编译时间、串口参数、日志配置和关键运行参数快照。
 
 ## 硬件与软件
 
@@ -146,5 +147,4 @@ platformio device monitor -b 115200
 ## 备注
 
 - `BLE` 广播名称当前为 `Exlink`。
-- `Device INFO` 页面现在会显示当前构建信息和关键配置快照，适合现场排查时快速确认设备状态。
 - 如果使用第三方串口工具，请关闭 `DTR` 和 `RTS`，避免误触发下载模式。
