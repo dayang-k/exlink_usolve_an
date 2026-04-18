@@ -1168,7 +1168,7 @@ void pinmap_init(void)
     lv_obj_t *rounded_rect25 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect25, 0, LV_PART_SCROLLBAR);
     lv_obj_set_size(rounded_rect25, 21, 65);
-    lv_obj_set_pos(rounded_rect25, 257, 175);
+    lv_obj_set_pos(rounded_rect25, 237, 175);
     lv_obj_set_style_radius(rounded_rect25, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_color(rounded_rect25, lv_color_hex(0xFF1493), LV_PART_MAIN); // 背景色为绿色
     lv_obj_t *rounded_rect25_label1 = lv_label_create(rounded_rect25);               // 将文本标签添加到圆角矩形上
