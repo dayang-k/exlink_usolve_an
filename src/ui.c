@@ -215,81 +215,6 @@ static void rebuild_focus_group(lv_obj_t *initial_focus, lv_obj_t **focus_chain,
     }
 }
 
-static const char *log_channel_to_text(app_log_channel_t channel)
-{
-    switch (channel)
-    {
-    case APP_LOG_CHANNEL_UART0:
-        return "UART0";
-    case APP_LOG_CHANNEL_USB:
-        return "USB";
-    case APP_LOG_CHANNEL_NONE:
-        return "NONE";
-    default:
-        return "UNKNOWN";
-    }
-}
-
-static const char *log_level_to_text(app_log_level_t level)
-{
-    switch (level)
-    {
-    case APP_LOG_LEVEL_ERROR:
-        return "ERROR";
-    case APP_LOG_LEVEL_WARN:
-        return "WARN";
-    case APP_LOG_LEVEL_INFO:
-        return "INFO";
-    case APP_LOG_LEVEL_DEBUG:
-        return "DEBUG";
-    default:
-        return "UNKNOWN";
-    }
-}
-
-static void build_device_info_snapshot(char *buffer, size_t buffer_size)
-{
-    if (buffer == NULL || buffer_size == 0)
-    {
-        return;
-    }
-
-    snprintf(buffer,
-             buffer_size,
-             "板卡: ESP32-S3 DevKitC-1\n"
-             "编译时间: %s %s\n"
-             "BLE 广播名: Exlink\n"
-             "串口波特率: %ld\n"
-             "日志输出: %s / %s / %s\n"
-             "BLE+USB 联动: %s\n"
-             "电源预设(raw): 11V=%d  5V=%d  3V3=%d\n"
-             "默认上电预设(raw): %d\n"
-             "PWM: %d Hz / %d%%\n"
-             "舵机角度: %d deg\n"
-             "蜂鸣器音量: %.1f%%\n"
-             "\n"
-             "说明:\n"
-             "- 启动阶段日志固定先走 UART0\n"
-             "- UI 完成后恢复为当前日志配置\n"
-             "- 桥接页打开时日志会临时静音\n"
-             "- 长按或右滑可返回主菜单",
-             __DATE__,
-             __TIME__,
-             currentBaudRate,
-             get_app_log_enabled() ? "ON" : "OFF",
-             log_channel_to_text(get_app_log_channel()),
-             log_level_to_text(get_app_log_level()),
-             get_ble_usb_passthrough_enabled() ? "ON" : "OFF",
-             power_preset_11v,
-             power_preset_5v,
-             power_preset_3v3,
-             power_boot_preset,
-             pwm_Freq,
-             pwm_Duty,
-             servo_angle,
-             buzzer_volume_percent);
-}
-
 static void ble_set_pin_block(uint8_t index, bool visible, lv_color_t color, const char *number, const char *name)
 {
     if (index >= 5 || ble_pin_blocks[index] == NULL)
@@ -2987,10 +2912,6 @@ void settings_init(void)
         preset5_btn,
         preset11_btn,
         default_btn,
-        ble_usb_switch,
-        log_enable_switch,
-        log_channel_list,
-        log_level_list,
     };
     rebuild_focus_group(buzzer_apply, settings_focus_chain, sizeof(settings_focus_chain) / sizeof(settings_focus_chain[0]));
 }
