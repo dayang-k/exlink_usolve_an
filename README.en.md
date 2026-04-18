@@ -23,8 +23,8 @@ This repository contains the firmware for an `ESP32-S3` based multi-tool device 
 - `BLE`: `UART / I2C Bridge / I2C Listen / SPI` backend selection
 - `Frequency Counter`: input frequency display in `Hz`
 - `2048`: local touch-controlled mini game
-- `Settings`: persistent configuration page
-- `Device INFO`: currently a placeholder page
+- `Settings`: persistent configuration for power presets, buzzer, log routing, and `BLE+USB` linkage
+- `Device INFO`: live snapshot of build info, serial settings, log configuration, and key runtime parameters
 
 ## Toolchain
 
@@ -66,9 +66,9 @@ platformio device monitor -b 115200
 
 Notes:
 
-- Early boot logs are sent to `UART0`.
-- After UI initialization, runtime logs are routed to `USBSerial`.
-- Bridge pages may temporarily disable or reroute debug output to keep data channels clean.
+- Early boot logs are always sent to `UART0`.
+- After UI initialization, runtime logs return to the saved log channel/level configuration. The default is `USBSerial + INFO`.
+- Bridge pages temporarily mute logs and restore the saved configuration when they exit.
 
 ## Navigation
 
@@ -107,6 +107,8 @@ The firmware stores the following values in `Preferences`:
 - servo angle
 - buzzer percentage
 - serial baud rate
+- log enable/channel/level
+- `BLE+USB` linkage switch
 
 ## Project Layout
 
@@ -131,5 +133,5 @@ The firmware stores the following values in `Preferences`:
 ## Notes
 
 - The BLE advertising name is currently `Exlink`.
-- The `Device INFO` page is still a placeholder.
+- The `Device INFO` page now provides a quick on-device snapshot for field debugging.
 - When using third-party serial tools, disable `DTR` and `RTS` to avoid accidental bootloader entry.

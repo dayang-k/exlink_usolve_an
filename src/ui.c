@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include "ui.h"
 #include "event.h"
+#include <stdio.h>
+#include <string.h>
 
 // 定义线条的起始和结束位置
 #define LINE_X1 40
@@ -215,6 +217,81 @@ static void rebuild_focus_group(lv_obj_t *initial_focus, lv_obj_t **focus_chain,
     }
 }
 
+static const char *log_channel_to_text(app_log_channel_t channel)
+{
+    switch (channel)
+    {
+    case APP_LOG_CHANNEL_UART0:
+        return "UART0";
+    case APP_LOG_CHANNEL_USB:
+        return "USB";
+    case APP_LOG_CHANNEL_NONE:
+        return "NONE";
+    default:
+        return "UNKNOWN";
+    }
+}
+
+static const char *log_level_to_text(app_log_level_t level)
+{
+    switch (level)
+    {
+    case APP_LOG_LEVEL_ERROR:
+        return "ERROR";
+    case APP_LOG_LEVEL_WARN:
+        return "WARN";
+    case APP_LOG_LEVEL_INFO:
+        return "INFO";
+    case APP_LOG_LEVEL_DEBUG:
+        return "DEBUG";
+    default:
+        return "UNKNOWN";
+    }
+}
+
+static void build_device_info_snapshot(char *buffer, size_t buffer_size)
+{
+    if (buffer == NULL || buffer_size == 0)
+    {
+        return;
+    }
+
+    snprintf(buffer,
+             buffer_size,
+             "板卡: ESP32-S3 DevKitC-1\n"
+             "编译时间: %s %s\n"
+             "BLE 广播名: Exlink\n"
+             "串口波特率: %ld\n"
+             "日志输出: %s / %s / %s\n"
+             "BLE+USB 联动: %s\n"
+             "电源预设(raw): 11V=%d  5V=%d  3V3=%d\n"
+             "默认上电预设(raw): %d\n"
+             "PWM: %d Hz / %d%%\n"
+             "舵机角度: %d deg\n"
+             "蜂鸣器音量: %.1f%%\n"
+             "\n"
+             "说明:\n"
+             "- 启动阶段日志固定先走 UART0\n"
+             "- UI 完成后恢复为当前日志配置\n"
+             "- 桥接页打开时日志会临时静音\n"
+             "- 长按或右滑可返回主菜单",
+             __DATE__,
+             __TIME__,
+             currentBaudRate,
+             get_app_log_enabled() ? "ON" : "OFF",
+             log_channel_to_text(get_app_log_channel()),
+             log_level_to_text(get_app_log_level()),
+             get_ble_usb_passthrough_enabled() ? "ON" : "OFF",
+             power_preset_11v,
+             power_preset_5v,
+             power_preset_3v3,
+             power_boot_preset,
+             pwm_Freq,
+             pwm_Duty,
+             servo_angle,
+             buzzer_volume_percent);
+}
+
 static void ble_set_pin_block(uint8_t index, bool visible, lv_color_t color, const char *number, const char *name)
 {
     if (index >= 5 || ble_pin_blocks[index] == NULL)
@@ -361,39 +438,61 @@ static float read_battery_voltage(void)
 
 static void update_battery_indicator(void)
 {
-    if (bat_label == NULL || !lv_obj_is_valid(bat_label))
+    if (bat_label == NULL || !lv_obj_is_valid(bat_label) ||
+        battery_voltage_label == NULL || !lv_obj_is_valid(battery_voltage_label))
     {
         return;
     }
 
     float battery_voltage = read_battery_voltage();
     const char *icon = LV_SYMBOL_BATTERY_EMPTY;
-    lv_coord_t icon_x = 241;
-
+    lv_color_t accent_color = lv_color_hex(0xFF4D4F);
     if (battery_voltage >= 3.95f)
     {
-        icon = LV_SYMBOL_CHARGE;
-        icon_x = 250;
+        icon = LV_SYMBOL_BATTERY_FULL;
+        accent_color = lv_color_hex(0x32CD32);
     }
     else if (battery_voltage >= 3.70f)
     {
-        icon = LV_SYMBOL_BATTERY_FULL;
+        icon = LV_SYMBOL_BATTERY_3;
+        accent_color = lv_color_hex(0x7CFC00);
     }
     else if (battery_voltage >= 3.40f)
     {
-        icon = LV_SYMBOL_BATTERY_3;
+        icon = LV_SYMBOL_BATTERY_2;
+        accent_color = lv_color_hex(0xFFD700);
     }
     else if (battery_voltage >= 3.00f)
     {
-        icon = LV_SYMBOL_BATTERY_2;
-    }
-    else if (battery_voltage >= 2.70f)
-    {
         icon = LV_SYMBOL_BATTERY_1;
+        accent_color = lv_color_hex(0xFFA500);
     }
 
-    lv_obj_set_pos(bat_label, icon_x, 196);
+    char voltage_text[8];
+    snprintf(voltage_text, sizeof(voltage_text), "%.2fV", battery_voltage);
+
+    lv_obj_set_style_text_color(bat_label, accent_color, 0);
     lv_label_set_text(bat_label, icon);
+    lv_obj_set_style_text_color(battery_voltage_label, accent_color, 0);
+    lv_label_set_text(battery_voltage_label, voltage_text);
+    lv_obj_align_to(battery_voltage_label, bat_label, LV_ALIGN_OUT_TOP_MID, 0, -2);
+}
+
+static void create_battery_indicator(void)
+{
+    bat_label = lv_label_create(lv_scr_act());
+    lv_label_set_text(bat_label, LV_SYMBOL_BATTERY_EMPTY);
+    lv_obj_set_pos(bat_label, 241, 196);
+    lv_obj_set_style_text_color(bat_label, lv_color_hex(0x32CD32), 0);
+    lv_obj_set_style_text_font(bat_label, &lv_font_montserrat_26, 0);
+
+    battery_voltage_label = lv_label_create(lv_scr_act());
+    lv_label_set_text(battery_voltage_label, "0.00V");
+    lv_obj_set_style_text_color(battery_voltage_label, lv_color_hex(0x32CD32), 0);
+    lv_obj_set_style_text_font(battery_voltage_label, &lv_font_montserrat_10, 0);
+    lv_obj_align_to(battery_voltage_label, bat_label, LV_ALIGN_OUT_TOP_MID, 0, -2);
+
+    update_battery_indicator();
 }
 
 static int clamp_menu_index(int index)
@@ -1052,25 +1151,7 @@ void ui_Screen1_screen_init(void) // 创建主界面
     slider_update_timer = lv_timer_create(update_slider_timer, 300, NULL);
     lv_obj_update_snap(panel, LV_ANIM_OFF);
 
-    /*
-        lv_obj_t *bat_volt_label = lv_label_create(lv_scr_act());
-        lv_label_set_text(bat_volt_label, "100");
-        lv_obj_set_pos(bat_volt_label, 251, 220);
-        lv_obj_set_style_text_color(bat_volt_label, lv_color_hex(0xFFFFFF), 0);
-        lv_obj_set_style_text_font(bat_volt_label, &lv_font_montserrat_10, 0);
-
-        lv_obj_t *bat_volt_label2 = lv_label_create(lv_scr_act());
-        lv_obj_set_pos(bat_volt_label2, 275, 220);
-        lv_label_set_text(bat_volt_label2, "%");
-        lv_obj_set_style_text_color(bat_volt_label2, lv_color_hex(0xFFFFFF), 0);
-        lv_obj_set_style_text_font(bat_volt_label2, &lv_font_montserrat_14, 0);
-       */
-    bat_label = lv_label_create(lv_scr_act());
-    lv_label_set_text(bat_label, " ");
-    lv_obj_set_pos(bat_label, 251, 196);
-    lv_obj_set_style_text_color(bat_label, lv_color_hex(0x32CD32), 0);
-    lv_obj_set_style_text_font(bat_label, &lv_font_montserrat_26, 0);
-    update_battery_indicator();
+    create_battery_indicator();
 
     lv_obj_t *menu_focus_chain[] = {
         btn1,
@@ -2633,6 +2714,7 @@ void wirelessuart_init(void)
                             "I2C Listen\n"
                             "SPI");
     lv_dropdown_set_selected(wireless_uart_list, get_baud_dropdown_index(currentBaudRate));
+    lv_obj_add_event_cb(wireless_uart_list, ble_mode_dropdown_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
 
     wireless_uart_extarea = lv_textarea_create(lv_scr_act());
     lv_obj_set_size(wireless_uart_extarea, 269, 120);
@@ -2655,6 +2737,39 @@ void wirelessuart_init(void)
     lv_obj_align(wireless_uart_btn_label, LV_ALIGN_CENTER, 0, 0);
     lv_label_set_text(wireless_uart_btn_label, "OPEN");
     lv_obj_set_style_text_font(wireless_uart_btn_label, &lv_font_montserrat_20, 0);
+
+    static const lv_coord_t pin_x_positions[5] = {6, 56, 106, 156, 206};
+    for (uint8_t idx = 0; idx < 5; ++idx)
+    {
+        ble_pin_blocks[idx] = lv_obj_create(lv_scr_act());
+        lv_obj_remove_style(ble_pin_blocks[idx], 0, LV_PART_SCROLLBAR);
+        lv_obj_set_size(ble_pin_blocks[idx], 50, 35);
+        lv_obj_set_pos(ble_pin_blocks[idx], pin_x_positions[idx], 205);
+        lv_obj_set_style_radius(ble_pin_blocks[idx], 5, LV_PART_MAIN);
+
+        ble_pin_number_labels[idx] = lv_label_create(ble_pin_blocks[idx]);
+        lv_obj_set_style_text_font(ble_pin_number_labels[idx], &lv_font_montserrat_12, 0);
+        lv_obj_align(ble_pin_number_labels[idx], LV_ALIGN_TOP_MID, 0, 2);
+
+        ble_pin_name_labels[idx] = lv_label_create(ble_pin_blocks[idx]);
+        lv_obj_set_style_text_font(ble_pin_name_labels[idx], &lv_font_montserrat_16, 0);
+        lv_obj_align(ble_pin_name_labels[idx], LV_ALIGN_BOTTOM_MID, 0, 0);
+    }
+
+    ble_mode_hint_label = lv_label_create(lv_scr_act());
+    lv_label_set_text(ble_mode_hint_label, "#FFD700 ROW1#");
+    lv_obj_set_style_text_font(ble_mode_hint_label, &lv_font_montserrat_20, 0);
+    lv_obj_set_pos(ble_mode_hint_label, 180, 210);
+    lv_label_set_recolor(ble_mode_hint_label, true);
+
+    ble_mode_title_label = lv_label_create(lv_scr_act());
+    lv_obj_set_style_text_color(ble_mode_title_label, lv_color_hex(0x1E90FF), 0);
+    lv_label_set_text(ble_mode_title_label, LV_SYMBOL_BLUETOOTH "BLE UART");
+    lv_obj_set_style_text_font(ble_mode_title_label, &lv_font_montserrat_28, 0);
+    lv_obj_set_pos(ble_mode_title_label, 6, 32);
+    lv_label_set_recolor(ble_mode_title_label, true);
+
+    update_ble_mode_ui_from_selection(wireless_uart_list);
 }
 
 void FREcount_init(void)
@@ -2751,11 +2866,46 @@ void settings_init(void)
     char preset_3v3_str[8];
     char preset_default_str[8];
     char buzzer_str[8];
+    uint16_t log_channel_index = 1;
+    uint16_t log_level_index = 2;
     snprintf(preset_11v_str, sizeof(preset_11v_str), "%d", power_preset_11v);
     snprintf(preset_5v_str, sizeof(preset_5v_str), "%d", power_preset_5v);
     snprintf(preset_3v3_str, sizeof(preset_3v3_str), "%d", power_preset_3v3);
     snprintf(preset_default_str, sizeof(preset_default_str), "%d", power_boot_preset);
     snprintf(buzzer_str, sizeof(buzzer_str), "%.1f", buzzer_volume_percent);
+    switch (get_app_log_channel())
+    {
+    case APP_LOG_CHANNEL_UART0:
+        log_channel_index = 0;
+        break;
+    case APP_LOG_CHANNEL_USB:
+        log_channel_index = 1;
+        break;
+    case APP_LOG_CHANNEL_NONE:
+        log_channel_index = 2;
+        break;
+    default:
+        log_channel_index = 1;
+        break;
+    }
+    switch (get_app_log_level())
+    {
+    case APP_LOG_LEVEL_ERROR:
+        log_level_index = 0;
+        break;
+    case APP_LOG_LEVEL_WARN:
+        log_level_index = 1;
+        break;
+    case APP_LOG_LEVEL_INFO:
+        log_level_index = 2;
+        break;
+    case APP_LOG_LEVEL_DEBUG:
+        log_level_index = 3;
+        break;
+    default:
+        log_level_index = 2;
+        break;
+    }
 
     lv_obj_t *title = lv_label_create(settings_panel);
     lv_label_set_text(title, "#00FFFF Settings#");
@@ -2897,6 +3047,71 @@ void settings_init(void)
     lv_obj_set_style_text_font(default_btn_label, &lv_font_montserrat_16, 0);
     lv_obj_center(default_btn_label);
 
+    lv_obj_t *ble_usb_label = lv_label_create(settings_panel);
+    lv_label_set_text(ble_usb_label, "#31C6FF BLE+USB link#");
+    lv_obj_set_style_text_font(ble_usb_label, &lv_font_montserrat_18, 0);
+    lv_obj_set_pos(ble_usb_label, 16, 274);
+    lv_label_set_recolor(ble_usb_label, true);
+
+    lv_obj_t *ble_usb_switch = lv_switch_create(settings_panel);
+    lv_obj_set_pos(ble_usb_switch, 198, 272);
+    if (get_ble_usb_passthrough_enabled())
+    {
+        lv_obj_add_state(ble_usb_switch, LV_STATE_CHECKED);
+    }
+    lv_obj_add_event_cb(ble_usb_switch, ble_usb_passthrough_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+
+    lv_obj_t *ble_usb_note = lv_label_create(settings_panel);
+    lv_label_set_text(ble_usb_note, "When ON, opening BLE debug also occupies USB for the same protocol. Logs are muted until BLE exits.");
+    lv_obj_set_width(ble_usb_note, 280);
+    lv_label_set_long_mode(ble_usb_note, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(ble_usb_note, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(ble_usb_note, 16, 310);
+
+    lv_obj_t *log_label = lv_label_create(settings_panel);
+    lv_label_set_text(log_label, "#31C6FF Log output#");
+    lv_obj_set_style_text_font(log_label, &lv_font_montserrat_18, 0);
+    lv_obj_set_pos(log_label, 16, 390);
+    lv_label_set_recolor(log_label, true);
+
+    lv_obj_t *log_enable_switch = lv_switch_create(settings_panel);
+    lv_obj_set_pos(log_enable_switch, 198, 388);
+    if (get_app_log_enabled())
+    {
+        lv_obj_add_state(log_enable_switch, LV_STATE_CHECKED);
+    }
+    lv_obj_add_event_cb(log_enable_switch, log_enabled_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+
+    lv_obj_t *log_channel_label = lv_label_create(settings_panel);
+    lv_label_set_text(log_channel_label, "Channel");
+    lv_obj_set_style_text_font(log_channel_label, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(log_channel_label, 16, 432);
+
+    lv_obj_t *log_channel_list = lv_dropdown_create(settings_panel);
+    lv_dropdown_set_options(log_channel_list, "UART0\nUSB\nNONE");
+    lv_dropdown_set_selected(log_channel_list, log_channel_index);
+    lv_obj_set_size(log_channel_list, 118, 34);
+    lv_obj_set_pos(log_channel_list, 116, 428);
+    lv_obj_add_event_cb(log_channel_list, log_channel_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+
+    lv_obj_t *log_level_label = lv_label_create(settings_panel);
+    lv_label_set_text(log_level_label, "Level");
+    lv_obj_set_style_text_font(log_level_label, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(log_level_label, 16, 474);
+
+    lv_obj_t *log_level_list = lv_dropdown_create(settings_panel);
+    lv_dropdown_set_options(log_level_list, "ERROR\nWARN\nINFO\nDEBUG");
+    lv_dropdown_set_selected(log_level_list, log_level_index);
+    lv_obj_set_size(log_level_list, 118, 34);
+    lv_obj_set_pos(log_level_list, 116, 470);
+    lv_obj_add_event_cb(log_level_list, log_level_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+
+    lv_obj_t *log_note = lv_label_create(settings_panel);
+    lv_label_set_text(log_note, "Bridge mode will temporarily mute logs, then restore this config when it exits.");
+    lv_obj_set_width(log_note, 280);
+    lv_label_set_long_mode(log_note, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(log_note, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(log_note, 16, 512);
     buzzer_keyboard = lv_keyboard_create(lv_scr_act());
     lv_keyboard_set_mode(buzzer_keyboard, LV_KEYBOARD_MODE_NUMBER);
     lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
@@ -2912,6 +3127,10 @@ void settings_init(void)
         preset5_btn,
         preset11_btn,
         default_btn,
+        ble_usb_switch,
+        log_enable_switch,
+        log_channel_list,
+        log_level_list,
     };
     rebuild_focus_group(buzzer_apply, settings_focus_chain, sizeof(settings_focus_chain) / sizeof(settings_focus_chain[0]));
 }
@@ -2922,7 +3141,30 @@ void readme_init(void)
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
+    lv_obj_clear_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
 
+    lv_obj_t *title = lv_label_create(lv_scr_act());
+    lv_label_set_text(title, "#00FFFF Device INFO#");
+    lv_label_set_recolor(title, true);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_24, 0);
+    lv_obj_set_pos(title, 8, 6);
+
+    lv_obj_t *subtitle = lv_label_create(lv_scr_act());
+    lv_label_set_text(subtitle, "当前固件与关键运行参数快照");
+    lv_obj_set_style_text_color(subtitle, lv_color_hex(0xB0B0B0), 0);
+    lv_obj_set_style_text_font(subtitle, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(subtitle, 10, 38);
+
+    char info_text[640];
+    build_device_info_snapshot(info_text, sizeof(info_text));
+
+    lv_obj_t *info_box = lv_textarea_create(lv_scr_act());
+    lv_obj_set_size(info_box, 304, 172);
+    lv_obj_set_pos(info_box, 8, 60);
+    lv_textarea_set_cursor_click_pos(info_box, false);
+    lv_obj_clear_flag(info_box, LV_OBJ_FLAG_CLICK_FOCUSABLE);
+    lv_obj_set_style_text_font(info_box, &lv_font_montserrat_14, 0);
+    lv_textarea_set_text(info_box, info_text);
 }
 
 void ui_init(void)
