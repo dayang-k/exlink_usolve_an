@@ -4,7 +4,7 @@
 #include <lvgl.h>
 #include <Wire.h>
 #include "CST816T.h"
-#include <WiFi.h>
+#include "app_log.h"
 #include "ui.h"
 #include "INA.h"
 #include "stdio.h"
@@ -18,6 +18,7 @@
 #include <BLE2902.h>
 #include <esp_log.h>
 #include <esp_task_wdt.h>
+#include <esp_heap_caps.h>
 #include <Preferences.h>
 #include <cstring>
 #if ARDUINO_USB_MODE && !ARDUINO_USB_CDC_ON_BOOT
@@ -108,13 +109,21 @@ static const uint32_t screenWidth = TFT_WIDTH;
 static const uint32_t screenHeight = TFT_HEIGHT;
 // lvgl显示存储数组
 static lv_disp_draw_buf_t draw_buf;
-static lv_color_t buf[screenWidth * screenHeight / 2];
+static lv_color_t *draw_buf_pixels = nullptr;
+static size_t draw_buf_pixel_count = 0;
+static size_t draw_buf_size_bytes = 0;
+static bool log_config_enabled = true;
+static app_log_channel_t log_config_channel = APP_LOG_CHANNEL_USB;
+static app_log_level_t log_config_level = APP_LOG_LEVEL_INFO;
+static bool ble_usb_passthrough_enabled = false;
 CST816T cst816t(I2C_SDA, I2C_SCL, RST_N_PIN, INT_N_PIN);
 hw_timer_t *tim1 = NULL;
 TFT_eSPI tft = TFT_eSPI();
 Preferences prefs;
 extern "C" void save_persistent_settings(void);
 
+static void apply_configured_log_state(void);
+static void discard_serial_input(void);
 #if ARDUINO_USB_MODE && !ARDUINO_USB_CDC_ON_BOOT
 static bool uartHelperUsbStarted = false;
 static bool uartHelperBridgeRunning = false;
@@ -123,6 +132,7 @@ static long uartHelperBridgeBaud = 0;
 static bool uartHelperBridgeStatusShown = false;
 static bool i2cHelperBridgeRunning = false;
 static bool i2cHelperBridgeStatusShown = false;
+static bool bleUsbPassthroughActive = false;
 static String i2cHelperCommandBuffer;
 static bool i2cHelperRawMode = false;
 static int i2cHelperCurrentAddress = -1;
@@ -210,27 +220,8 @@ static volatile uint8_t i2cListenQueueRead = 0;
 static volatile uint32_t i2cListenDroppedEvents = 0;
 static I2cSniffEvent i2cListenQueue[I2C_LISTEN_QUEUE_DEPTH];
 static bool i2cListenInterruptsAttached = false;
-static vprintf_like_t originalLogPrinter = nullptr;
 static bool logFilterInstalled = false;
-
-static int filtered_log_vprintf(const char *fmt, va_list args)
-{
-  va_list copy;
-  va_copy(copy, args);
-
-  char rendered[256];
-  int rendered_len = vsnprintf(rendered, sizeof(rendered), fmt, copy);
-  va_end(copy);
-
-  if (rendered_len > 0 &&
-      strstr(rendered, "BT_BTM") != nullptr &&
-      strstr(rendered, "BTM_GetSecurityFlags false") != nullptr)
-  {
-    return rendered_len;
-  }
-
-  return originalLogPrinter ? originalLogPrinter(fmt, args) : vprintf(fmt, args);
-}
+static void begin_usb_logging_if_needed(void);
 
 static void install_log_filter_once(void)
 {
@@ -239,8 +230,16 @@ static void install_log_filter_once(void)
     return;
   }
 
-  originalLogPrinter = esp_log_set_vprintf(filtered_log_vprintf);
+  app_log_init(begin_usb_logging_if_needed);
+  app_log_install_esp_sink();
   logFilterInstalled = true;
+}
+
+static void apply_configured_log_state(void)
+{
+  app_log_set_level(log_config_level);
+  app_log_set_channel(log_config_channel);
+  app_log_set_enabled(log_config_enabled);
 }
 
 static void begin_usb_logging_if_needed(void)
@@ -257,20 +256,119 @@ static void begin_usb_logging_if_needed(void)
 
 static void route_debug_output_to_uart0(void)
 {
-  if (uartHelperUsbStarted)
-  {
-    USBSerial.setDebugOutput(false);
-  }
-  Serial.setDebugOutput(true);
+  app_log_state_t state = app_log_get_effective_state();
+  state.enabled = true;
+  state.channel = APP_LOG_CHANNEL_UART0;
+  app_log_push_override(state);
 }
 
 static void route_debug_output_to_usb(void)
 {
-  begin_usb_logging_if_needed();
-  Serial.setDebugOutput(false);
-  USBSerial.setDebugOutput(true);
+  app_log_resume_all();
+  apply_configured_log_state();
 }
 
+static app_log_channel_t sanitize_log_channel(int raw_channel)
+{
+  switch (raw_channel)
+  {
+  case APP_LOG_CHANNEL_NONE:
+  case APP_LOG_CHANNEL_UART0:
+  case APP_LOG_CHANNEL_USB:
+    return (app_log_channel_t)raw_channel;
+  default:
+    return APP_LOG_CHANNEL_USB;
+  }
+}
+
+static app_log_level_t sanitize_log_level(int raw_level)
+{
+  switch (raw_level)
+  {
+  case APP_LOG_LEVEL_ERROR:
+  case APP_LOG_LEVEL_WARN:
+  case APP_LOG_LEVEL_INFO:
+  case APP_LOG_LEVEL_DEBUG:
+    return (app_log_level_t)raw_level;
+  default:
+    return APP_LOG_LEVEL_INFO;
+  }
+}
+
+extern "C" bool get_app_log_enabled(void)
+{
+  return log_config_enabled;
+}
+
+extern "C" void set_app_log_enabled(bool enabled)
+{
+  log_config_enabled = enabled;
+  apply_configured_log_state();
+}
+
+extern "C" app_log_channel_t get_app_log_channel(void)
+{
+  return log_config_channel;
+}
+
+extern "C" void set_app_log_channel(app_log_channel_t channel)
+{
+  log_config_channel = sanitize_log_channel((int)channel);
+  apply_configured_log_state();
+}
+
+extern "C" app_log_level_t get_app_log_level(void)
+{
+  return log_config_level;
+}
+
+extern "C" void set_app_log_level(app_log_level_t level)
+{
+  log_config_level = sanitize_log_level((int)level);
+  apply_configured_log_state();
+}
+
+extern "C" bool get_ble_usb_passthrough_enabled(void)
+{
+  return ble_usb_passthrough_enabled;
+}
+
+extern "C" void set_ble_usb_passthrough_enabled(bool enabled)
+{
+  ble_usb_passthrough_enabled = enabled;
+}
+
+static bool allocate_lvgl_draw_buffer(void)
+{
+  const size_t screen_pixels = (size_t)screenWidth * (size_t)screenHeight;
+  const size_t full_mode_divisors[] = {2, 4, 8, 12};
+  const size_t *divisors = full_mode_divisors;
+  const size_t divisor_count = sizeof(full_mode_divisors) / sizeof(full_mode_divisors[0]);
+
+  for (size_t index = 0; index < divisor_count; ++index)
+  {
+    size_t candidate_pixels = screen_pixels / divisors[index];
+    if (candidate_pixels < screenWidth * 8U)
+    {
+      candidate_pixels = screenWidth * 8U;
+    }
+
+    lv_color_t *candidate = (lv_color_t *)heap_caps_malloc(candidate_pixels * sizeof(lv_color_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (candidate != nullptr)
+    {
+      draw_buf_pixels = candidate;
+      draw_buf_pixel_count = candidate_pixels;
+      draw_buf_size_bytes = candidate_pixels * sizeof(lv_color_t);
+      APP_LOGI("lvgl", "draw buffer %u bytes (%u pixels)\r\n",
+               (unsigned)draw_buf_size_bytes,
+               (unsigned)draw_buf_pixel_count);
+      return true;
+    }
+  }
+
+  APP_LOGE("lvgl", "draw buffer allocation failed\r\n");
+  return false;
+}
 static void uart_helper_set_status(const char *message, bool clear_first)
 {
   if (uart_extarea == NULL || !lv_obj_is_valid(uart_extarea))
@@ -346,6 +444,7 @@ static void discard_serial_input(void);
 static String handle_i2c_command_batch(const String &command_batch);
 static String handle_spi_command_batch(const String &command_batch);
 static void stop_uart_bridge_backend(bool restoreDebugOutput);
+static void apply_ble_transport_bytes(const uint8_t *data, size_t len, BleProtocolMode mode, lv_obj_t *textarea, UpperTransport transport);
 
 static void append_directional_bytes_to_ui(lv_obj_t *textarea, const char *prefix, const uint8_t *data, size_t len)
 {
@@ -1569,8 +1668,8 @@ static void uart_helper_start_bridge(long baud)
     }
     uartHelperBridgeRunning = true;
     uartHelperBridgeStatusShown = false;
-    USBSerial.setDebugOutput(false);
-    Serial.setDebugOutput(false);
+    APP_LOGI("uart", "bridge started, logs suspended\r\n");
+    app_log_suspend();
   }
 
   if (baud <= 0)
@@ -1593,12 +1692,14 @@ static void uart_helper_start_bridge(long baud)
     snprintf(status, sizeof(status), "USB <-> UART0 bridge active @ %ld baud", baud);
     uart_helper_set_status(status, true);
     uartHelperBridgeStatusShown = true;
+    APP_LOGI("uart", "bridge active @ %ld baud\r\n", baud);
   }
 }
 
 static void uart_helper_stop_bridge(void)
 {
   stop_uart_bridge_backend(true);
+  APP_LOGI("uart", "bridge stopped\r\n");
 
   if (uart_extarea != NULL && lv_obj_is_valid(uart_extarea))
   {
@@ -1627,6 +1728,7 @@ static void uart_helper_pump_bridge(void)
   {
     uartHelperUsbConnected = usbConnected;
     uart_helper_set_status(usbConnected ? "[USB] Host connected" : "[USB] Host disconnected", false);
+    APP_LOGI("uart", "usb host %s\r\n", usbConnected ? "connected" : "disconnected");
   }
 
   while (uartHelperUsbStarted && USBSerial.available() > 0 && Serial.availableForWrite() > 0)
@@ -1704,11 +1806,13 @@ class MyServerCallbacks : public BLEServerCallbacks // BLE连接回调函数
   void onConnect(BLEServer *pServer)
   {
     deviceConnected = true;
+    APP_LOGI("ble", "client connected\r\n");
   };
 
   void onDisconnect(BLEServer *pServer)
   {
     deviceConnected = false;
+    APP_LOGI("ble", "client disconnected\r\n");
   }
 };
 
@@ -1797,6 +1901,75 @@ static void ble_clear_rx_queue(void)
   bleRxHead = 0;
   bleRxTail = 0;
   portEXIT_CRITICAL(&bleRxMux);
+}
+
+static void stop_ble_bridge_backend(void)
+{
+  if (!bleBridgeRunning)
+  {
+    return;
+  }
+
+  BLEDevice::deinit(true);
+  pServer = NULL;
+  pTxCharacteristic = NULL;
+  pRxCharacteristic = NULL;
+  deviceConnected = false;
+  oldDeviceConnected = false;
+  bleBridgeRunning = false;
+  bleUsbPassthroughActive = false;
+
+  if (i2cActiveMode != I2cTransportMode::None && i2cscan_flag == 0)
+  {
+    stop_i2c_backend();
+    i2cHelperBridgeRunning = false;
+  }
+
+  if (spiHelperBridgeRunning && spi_bridge_flag == 0)
+  {
+    spi_helper_reset_command_mode();
+    spiHelperBridgeRunning = false;
+    spi_bridge_end_hardware();
+  }
+
+  route_debug_output_to_usb();
+  APP_LOGI("ble", "bridge stopped\r\n");
+}
+
+static void apply_ble_transport_bytes(const uint8_t *data, size_t len, BleProtocolMode mode, lv_obj_t *textarea, UpperTransport transport)
+{
+  if (data == NULL || len == 0)
+  {
+    return;
+  }
+
+  switch (mode)
+  {
+  case BleProtocolMode::Uart:
+    Serial.write(data, len);
+    break;
+  case BleProtocolMode::I2cBridge:
+    ensure_i2c_mode(I2cTransportMode::Bridge);
+    i2c_bridge_process_bytes(data, len, transport, textarea);
+    break;
+  case BleProtocolMode::I2cListen:
+    i2cHelperOutputTextArea = textarea;
+    i2c_helper_append_text("RX <- ", "ERR listen mode");
+    upper_transport_send_line(transport, "ERR listen mode");
+    break;
+  case BleProtocolMode::Spi:
+    if (i2cActiveMode != I2cTransportMode::None)
+    {
+      stop_i2c_backend();
+    }
+    if (!spiHelperBridgeRunning)
+    {
+      spiHelperBridgeRunning = true;
+      spi_bridge_begin_hardware();
+    }
+    spi_bridge_process_bytes(data, len, transport, textarea);
+    break;
+  }
 }
 
 static void discard_usb_serial_input(void)
@@ -2074,6 +2247,7 @@ void i2cscan_task() // I2C扫描任务
       {
         lv_textarea_set_text(i2c_extarea, "USB <-> I2C bridge closed.\n");
       }
+      APP_LOGI("i2c", "bridge stopped\r\n");
     }
     return;
   }
@@ -2090,8 +2264,8 @@ void i2cscan_task() // I2C扫描任务
     }
     i2cHelperBridgeRunning = true;
     i2cHelperBridgeStatusShown = false;
-    USBSerial.setDebugOutput(false);
-    Serial.setDebugOutput(false);
+    APP_LOGI("i2c", "bridge started, logs suspended\r\n");
+    app_log_suspend();
   }
 
   if (spiHelperBridgeRunning && spi_bridge_flag == 0 && !ble_uses_spi_backend())
@@ -2165,6 +2339,7 @@ void i2cscan_task() // I2C扫描任务
 
     Wire1.begin(6, 7);
     lv_textarea_add_text(i2c_extarea, "Scanning...\n");
+    APP_LOGI("i2c", "scan started\r\n");
 
     nDevices = 0;
     for (address = 1; address < 127; address++)
@@ -2193,9 +2368,15 @@ void i2cscan_task() // I2C扫描任务
       }
     }
     if (nDevices == 0)
+    {
       lv_textarea_add_text(i2c_extarea, "No I2C devices found");
+      APP_LOGW("i2c", "scan: no devices found\r\n");
+    }
     else
+    {
       lv_textarea_add_text(i2c_extarea, "done\n");
+      APP_LOGI("i2c", "scan done, devices=%d\r\n", nDevices);
+    }
 
     i2cscan_flag = 0;
   }
@@ -2213,6 +2394,7 @@ void spi_bridge_task()
       discard_serial_input();
       ble_clear_rx_queue();
       stop_spi_backend(BluetoothSerial_flag == 0);
+      APP_LOGI("spi", "bridge stopped\r\n");
     }
     return;
   }
@@ -2233,8 +2415,8 @@ void spi_bridge_task()
     }
     spiHelperBridgeRunning = true;
     spiHelperBridgeStatusShown = false;
-    USBSerial.setDebugOutput(false);
-    Serial.setDebugOutput(false);
+    APP_LOGI("spi", "bridge started, logs suspended\r\n");
+    app_log_suspend();
     spi_bridge_begin_hardware();
   }
 
@@ -2529,11 +2711,8 @@ void BluetoothSerial_task() // 无线串口任务（基于BLE实现）
     i2c_helper_reset_command_mode();
     spi_helper_reset_command_mode();
     discard_serial_input();
-    if (bleBridgeRunning)
-    {
-      bleBridgeRunning = false;
-      route_debug_output_to_usb();
-    }
+    discard_usb_serial_input();
+    stop_ble_bridge_backend();
     bleModeInitialized = false;
     return;
   }
@@ -2544,9 +2723,19 @@ void BluetoothSerial_task() // 无线串口任务（基于BLE实现）
     i2c_helper_reset_command_mode();
     spi_helper_reset_command_mode();
     discard_serial_input();
+    if (ble_usb_passthrough_enabled)
+    {
+      begin_usb_logging_if_needed();
+      discard_usb_serial_input();
+      bleUsbPassthroughActive = true;
+    }
+    else
+    {
+      bleUsbPassthroughActive = false;
+    }
     bleBridgeRunning = true;
-    USBSerial.setDebugOutput(false);
-    Serial.setDebugOutput(false);
+    APP_LOGI("ble", "bridge started, logs suspended\r\n");
+    app_log_suspend();
     BLEDevice::init("Exlink"); // 创建一个BLE设备
 
     pServer = BLEDevice::createServer();            // 创建一个BLE服务
@@ -2563,6 +2752,7 @@ void BluetoothSerial_task() // 无线串口任务（基于BLE实现）
     BluetoothSerial_flag = 2;
     pService->start();                  // 启动服务
     pServer->getAdvertising()->start(); // 开始广播
+    APP_LOGI("ble", "advertising started\r\n");
     BluetoothSerial_flag = 2;
   }
   if (BluetoothSerial_flag == 2)
@@ -2577,6 +2767,10 @@ void BluetoothSerial_task() // 无线串口任务（基于BLE实现）
       i2c_helper_reset_command_mode();
       spi_helper_reset_command_mode();
       discard_serial_input();
+      if (bleUsbPassthroughActive)
+      {
+        discard_usb_serial_input();
+      }
       if (uartHelperBridgeRunning && uart_helper_flag == 0)
       {
         stop_uart_bridge_backend(false);
@@ -2585,6 +2779,84 @@ void BluetoothSerial_task() // 无线串口任务（基于BLE实现）
       lastBleMode = mode;
     }
     currentBaudRate = selectedBaud;
+    if (bleUsbPassthroughActive && !deviceConnected)
+    {
+      if (mode == BleProtocolMode::Uart && newBaudRate != previousBaudRate)
+      {
+        currentBaudRate = newBaudRate;
+        save_persistent_settings();
+      }
+
+      uint8_t usbBuffer[64];
+      while (uartHelperUsbStarted && USBSerial.available() > 0)
+      {
+        size_t usbChunk = (size_t)USBSerial.available();
+        if (usbChunk > sizeof(usbBuffer))
+        {
+          usbChunk = sizeof(usbBuffer);
+        }
+
+        usbChunk = USBSerial.read(usbBuffer, usbChunk);
+        if (usbChunk == 0)
+        {
+          break;
+        }
+
+        append_directional_bytes_to_ui(wireless_uart_extarea, "USB -> ", usbBuffer, usbChunk);
+        apply_ble_transport_bytes(usbBuffer, usbChunk, mode, wireless_uart_extarea, UpperTransport::Usb);
+      }
+
+      if (mode == BleProtocolMode::I2cBridge)
+      {
+        i2cHelperBridgeRunning = true;
+        ensure_i2c_mode(I2cTransportMode::Bridge);
+        i2c_bridge_flush_idle(UpperTransport::Usb, wireless_uart_extarea);
+      }
+      else if (mode == BleProtocolMode::I2cListen)
+      {
+        i2cHelperBridgeRunning = true;
+        ensure_i2c_mode(I2cTransportMode::Listen);
+        drain_i2c_listener_events(UpperTransport::Usb, wireless_uart_extarea);
+      }
+      else if (i2cscan_flag != 1)
+      {
+        stop_i2c_backend();
+        i2cHelperBridgeRunning = false;
+      }
+
+      if (mode == BleProtocolMode::Spi)
+      {
+        if (!spiHelperBridgeRunning)
+        {
+          spiHelperBridgeRunning = true;
+          spi_bridge_begin_hardware();
+        }
+        spi_bridge_flush_idle(UpperTransport::Usb, wireless_uart_extarea);
+      }
+      else if (spi_bridge_flag != 1 && spiHelperBridgeRunning)
+      {
+        spi_helper_reset_command_mode();
+        spiHelperBridgeRunning = false;
+        spi_bridge_end_hardware();
+      }
+
+      if (mode == BleProtocolMode::Uart && Serial.available() > 0 && uartHelperUsbStarted)
+      {
+        uint8_t buffer[64];
+        size_t chunk = (size_t)Serial.available();
+        if (chunk > sizeof(buffer))
+        {
+          chunk = sizeof(buffer);
+        }
+
+        chunk = Serial.read(buffer, chunk);
+        if (chunk > 0)
+        {
+          append_directional_bytes_to_ui(wireless_uart_extarea, "RX <- ", buffer, chunk);
+          USBSerial.write(buffer, chunk);
+        }
+      }
+    }
     if (mode == BleProtocolMode::Uart && newBaudRate != previousBaudRate)
     {
       Serial.end();                  // 结束当前串口
@@ -2600,33 +2872,28 @@ void BluetoothSerial_task() // 无线串口任务（基于BLE实现）
       if (bleChunk > 0)
       {
         append_directional_bytes_to_ui(wireless_uart_extarea, "TX -> ", bleBuffer, bleChunk);
+        apply_ble_transport_bytes(bleBuffer, bleChunk, mode, wireless_uart_extarea, UpperTransport::Ble);
+      }
 
-        switch (mode)
+      if (bleUsbPassthroughActive)
+      {
+        uint8_t usbBuffer[64];
+        while (uartHelperUsbStarted && USBSerial.available() > 0)
         {
-        case BleProtocolMode::Uart:
-          Serial.write(bleBuffer, bleChunk);
-          break;
-        case BleProtocolMode::I2cBridge:
-          ensure_i2c_mode(I2cTransportMode::Bridge);
-          i2c_bridge_process_bytes(bleBuffer, bleChunk, UpperTransport::Ble, wireless_uart_extarea);
-          break;
-        case BleProtocolMode::I2cListen:
-          i2cHelperOutputTextArea = wireless_uart_extarea;
-          i2c_helper_append_text("RX <- ", "ERR listen mode");
-          upper_transport_send_line(UpperTransport::Ble, "ERR listen mode");
-          break;
-        case BleProtocolMode::Spi:
-          if (i2cActiveMode != I2cTransportMode::None)
+          size_t usbChunk = (size_t)USBSerial.available();
+          if (usbChunk > sizeof(usbBuffer))
           {
-            stop_i2c_backend();
+            usbChunk = sizeof(usbBuffer);
           }
-          if (!spiHelperBridgeRunning)
+
+          usbChunk = USBSerial.read(usbBuffer, usbChunk);
+          if (usbChunk == 0)
           {
-            spiHelperBridgeRunning = true;
-            spi_bridge_begin_hardware();
+            break;
           }
-          spi_bridge_process_bytes(bleBuffer, bleChunk, UpperTransport::Ble, wireless_uart_extarea);
-          break;
+
+          append_directional_bytes_to_ui(wireless_uart_extarea, "USB -> ", usbBuffer, usbChunk);
+          apply_ble_transport_bytes(usbBuffer, usbChunk, mode, wireless_uart_extarea, UpperTransport::Usb);
         }
       }
 
@@ -2641,12 +2908,20 @@ void BluetoothSerial_task() // 无线串口任务（基于BLE实现）
         i2cHelperBridgeRunning = true;
         ensure_i2c_mode(I2cTransportMode::Bridge);
         i2c_bridge_flush_idle(UpperTransport::Ble, wireless_uart_extarea);
+        if (bleUsbPassthroughActive)
+        {
+          i2c_bridge_flush_idle(UpperTransport::Usb, wireless_uart_extarea);
+        }
       }
       else if (mode == BleProtocolMode::I2cListen)
       {
         i2cHelperBridgeRunning = true;
         ensure_i2c_mode(I2cTransportMode::Listen);
         drain_i2c_listener_events(UpperTransport::Ble, wireless_uart_extarea);
+        if (bleUsbPassthroughActive)
+        {
+          drain_i2c_listener_events(UpperTransport::Usb, wireless_uart_extarea);
+        }
       }
       else if (i2cscan_flag != 1)
       {
@@ -2662,6 +2937,10 @@ void BluetoothSerial_task() // 无线串口任务（基于BLE实现）
           spi_bridge_begin_hardware();
         }
         spi_bridge_flush_idle(UpperTransport::Ble, wireless_uart_extarea);
+        if (bleUsbPassthroughActive)
+        {
+          spi_bridge_flush_idle(UpperTransport::Usb, wireless_uart_extarea);
+        }
       }
       else if (spi_bridge_flag != 1 && spiHelperBridgeRunning)
       {
@@ -2685,6 +2964,10 @@ void BluetoothSerial_task() // 无线串口任务（基于BLE实现）
           append_directional_bytes_to_ui(wireless_uart_extarea, "RX <- ", buffer, chunk);
 
           ble_notify_bytes(buffer, chunk);
+          if (bleUsbPassthroughActive && uartHelperUsbStarted)
+          {
+            USBSerial.write(buffer, chunk);
+          }
         }
       }
     }
@@ -2693,6 +2976,7 @@ void BluetoothSerial_task() // 无线串口任务（基于BLE实现）
     {
       delay(500);
       pServer->startAdvertising();
+      APP_LOGI("ble", "advertising restarted\r\n");
       oldDeviceConnected = deviceConnected;
     }
     if (deviceConnected && !oldDeviceConnected) // 更新蓝牙状态
@@ -2761,14 +3045,12 @@ void my_touchpad_read(lv_indev_drv_t *indev_driver, lv_indev_data_t *data)
   if (!touched)
   {
     data->state = LV_INDEV_STATE_REL;
-    // Serial.println("NO TOUCH");
   }
   if (touched)
   {
     data->state = LV_INDEV_STATE_PR;
     data->point.x = tp.y;
     data->point.y = TFT_WIDTH - tp.x;
-    // Serial.println("TOUCHING");
   }
 }
 
@@ -2800,6 +3082,10 @@ extern "C" void save_persistent_settings(void)
   prefs.putInt("servo", constrain(servo_angle, 0, 180));
   prefs.putFloat("buzz", constrain(buzzer_volume_percent, 0.0f, 100.0f));
   prefs.putLong("baud", currentBaudRate);
+  prefs.putBool("logen", log_config_enabled);
+  prefs.putInt("logch", (int)log_config_channel);
+  prefs.putInt("loglv", (int)log_config_level);
+  prefs.putBool("bleusb", ble_usb_passthrough_enabled);
   prefs.end();
 }
 
@@ -2815,7 +3101,13 @@ extern "C" void load_persistent_settings(void)
   servo_angle = constrain(prefs.getInt("servo", servo_angle), 0, 180);
   buzzer_volume_percent = constrain(prefs.getFloat("buzz", buzzer_volume_percent), 0.0f, 100.0f);
   currentBaudRate = prefs.getLong("baud", currentBaudRate);
+  log_config_enabled = prefs.getBool("logen", log_config_enabled);
+  log_config_channel = sanitize_log_channel(prefs.getInt("logch", (int)log_config_channel));
+  log_config_level = sanitize_log_level(prefs.getInt("loglv", (int)log_config_level));
+  ble_usb_passthrough_enabled = prefs.getBool("bleusb", ble_usb_passthrough_enabled);
   prefs.end();
+
+  apply_configured_log_state();
 }
 
 void servo_task()
@@ -2965,7 +3257,8 @@ void setup()
   load_persistent_settings();
   Serial.begin(currentBaudRate);
   route_debug_output_to_uart0();
-  Serial.println("boot: uart0 debug active");
+  APP_LOGI("boot", "uart0 debug active\r\n");
+  APP_LOGI("boot", "ui mode = full\r\n");
   pinMode(1, OUTPUT);
   digitalWrite(1, LOW);
   pinMode(3, OUTPUT);
@@ -2986,7 +3279,12 @@ void setup()
   // cst816t.begin();    // 初始化触摸屏
 
   lv_init();
-  lv_disp_draw_buf_init(&draw_buf, buf, NULL, screenWidth * screenHeight / 2);
+  if (!allocate_lvgl_draw_buffer())
+  {
+    delay(250);
+    ESP.restart();
+  }
+  lv_disp_draw_buf_init(&draw_buf, draw_buf_pixels, NULL, draw_buf_pixel_count);
   static lv_disp_drv_t disp_drv; // 初始化显示器
 
   lv_disp_drv_init(&disp_drv);
@@ -3025,7 +3323,7 @@ void setup()
     devicesFound = INA.begin(10, 10000);
     if (devicesFound > 0)
     {
-      Serial.println(INA.getDeviceName(devicesFound - 1));
+      APP_LOGI("ina", "%s\r\n", INA.getDeviceName(devicesFound - 1));
     }
     for (uint8_t i = 0; i < devicesFound; i++)
     {
@@ -3040,22 +3338,20 @@ void setup()
     }
     if (deviceNumber == UINT8_MAX)
     {
-      Serial.print(F("No INA found. Waiting 5s and retrying...\n"));
+      APP_LOGW("ina", "No INA found. Waiting 5s and retrying...\r\n");
       delay(5000);
     }
   }
-  Serial.print(F("Found INA at device number "));
-  Serial.println(deviceNumber);
-  Serial.println();
+  APP_LOGI("ina", "Found INA at device number %u\r\n\r\n", (unsigned)deviceNumber);
   INA.setAveraging(4, deviceNumber);
   INA.setBusConversion(8244, deviceNumber);            // 最大转换时间8.244ms
   INA.setShuntConversion(8244, deviceNumber);          // 最大转换时间8.244ms
   INA.setMode(INA_MODE_CONTINUOUS_BOTH, deviceNumber); // 连续转换模式
 
-  Serial.println("ui_init start");
+  APP_LOGI("ui", "ui_init start\r\n");
   ui_init(); // 初始化ui界面
-  Serial.println("ui_init done");
-  Serial.println("Setup done");
+  APP_LOGI("ui", "ui_init done\r\n");
+  APP_LOGI("boot", "Setup done\r\n");
   mcp4017_init();
   route_debug_output_to_usb();
   ledcWrite(1, 0);

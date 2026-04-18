@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include "ui.h"
 #include "event.h"
+#include <stdio.h>
+#include <string.h>
 
 // 定义线条的起始和结束位置
 #define LINE_X1 40
@@ -166,7 +168,6 @@ static lv_obj_t *find_first_focus_obj(lv_obj_t **focus_chain, size_t focus_count
 
     return NULL;
 }
-
 static void rebuild_focus_group(lv_obj_t *initial_focus, lv_obj_t **focus_chain, size_t focus_count)
 {
     if (group)
@@ -193,7 +194,6 @@ static void rebuild_focus_group(lv_obj_t *initial_focus, lv_obj_t **focus_chain,
 
     sort_focus_chain_by_layout(focus_chain, focus_count);
     lv_obj_t *fallback_focus = find_first_focus_obj(focus_chain, focus_count);
-
     for (size_t index = 0; index < focus_count; ++index)
     {
         if (focus_chain[index] == NULL)
@@ -213,6 +213,81 @@ static void rebuild_focus_group(lv_obj_t *initial_focus, lv_obj_t **focus_chain,
     {
         lv_group_focus_obj(fallback_focus);
     }
+}
+
+static const char *log_channel_to_text(app_log_channel_t channel)
+{
+    switch (channel)
+    {
+    case APP_LOG_CHANNEL_UART0:
+        return "UART0";
+    case APP_LOG_CHANNEL_USB:
+        return "USB";
+    case APP_LOG_CHANNEL_NONE:
+        return "NONE";
+    default:
+        return "UNKNOWN";
+    }
+}
+
+static const char *log_level_to_text(app_log_level_t level)
+{
+    switch (level)
+    {
+    case APP_LOG_LEVEL_ERROR:
+        return "ERROR";
+    case APP_LOG_LEVEL_WARN:
+        return "WARN";
+    case APP_LOG_LEVEL_INFO:
+        return "INFO";
+    case APP_LOG_LEVEL_DEBUG:
+        return "DEBUG";
+    default:
+        return "UNKNOWN";
+    }
+}
+
+static void build_device_info_snapshot(char *buffer, size_t buffer_size)
+{
+    if (buffer == NULL || buffer_size == 0)
+    {
+        return;
+    }
+
+    snprintf(buffer,
+             buffer_size,
+             "板卡: ESP32-S3 DevKitC-1\n"
+             "编译时间: %s %s\n"
+             "BLE 广播名: Exlink\n"
+             "串口波特率: %ld\n"
+             "日志输出: %s / %s / %s\n"
+             "BLE+USB 联动: %s\n"
+             "电源预设(raw): 11V=%d  5V=%d  3V3=%d\n"
+             "默认上电预设(raw): %d\n"
+             "PWM: %d Hz / %d%%\n"
+             "舵机角度: %d deg\n"
+             "蜂鸣器音量: %.1f%%\n"
+             "\n"
+             "说明:\n"
+             "- 启动阶段日志固定先走 UART0\n"
+             "- UI 完成后恢复为当前日志配置\n"
+             "- 桥接页打开时日志会临时静音\n"
+             "- 长按或右滑可返回主菜单",
+             __DATE__,
+             __TIME__,
+             currentBaudRate,
+             get_app_log_enabled() ? "ON" : "OFF",
+             log_channel_to_text(get_app_log_channel()),
+             log_level_to_text(get_app_log_level()),
+             get_ble_usb_passthrough_enabled() ? "ON" : "OFF",
+             power_preset_11v,
+             power_preset_5v,
+             power_preset_3v3,
+             power_boot_preset,
+             pwm_Freq,
+             pwm_Duty,
+             servo_angle,
+             buzzer_volume_percent);
 }
 
 static void ble_set_pin_block(uint8_t index, bool visible, lv_color_t color, const char *number, const char *name)
@@ -361,39 +436,61 @@ static float read_battery_voltage(void)
 
 static void update_battery_indicator(void)
 {
-    if (bat_label == NULL || !lv_obj_is_valid(bat_label))
+    if (bat_label == NULL || !lv_obj_is_valid(bat_label) ||
+        battery_voltage_label == NULL || !lv_obj_is_valid(battery_voltage_label))
     {
         return;
     }
 
     float battery_voltage = read_battery_voltage();
     const char *icon = LV_SYMBOL_BATTERY_EMPTY;
-    lv_coord_t icon_x = 241;
-
+    lv_color_t accent_color = lv_color_hex(0xFF4D4F);
     if (battery_voltage >= 3.95f)
     {
-        icon = LV_SYMBOL_CHARGE;
-        icon_x = 250;
+        icon = LV_SYMBOL_BATTERY_FULL;
+        accent_color = lv_color_hex(0x32CD32);
     }
     else if (battery_voltage >= 3.70f)
     {
-        icon = LV_SYMBOL_BATTERY_FULL;
+        icon = LV_SYMBOL_BATTERY_3;
+        accent_color = lv_color_hex(0x7CFC00);
     }
     else if (battery_voltage >= 3.40f)
     {
-        icon = LV_SYMBOL_BATTERY_3;
+        icon = LV_SYMBOL_BATTERY_2;
+        accent_color = lv_color_hex(0xFFD700);
     }
     else if (battery_voltage >= 3.00f)
     {
-        icon = LV_SYMBOL_BATTERY_2;
-    }
-    else if (battery_voltage >= 2.70f)
-    {
         icon = LV_SYMBOL_BATTERY_1;
+        accent_color = lv_color_hex(0xFFA500);
     }
 
-    lv_obj_set_pos(bat_label, icon_x, 196);
+    char voltage_text[8];
+    snprintf(voltage_text, sizeof(voltage_text), "%.2fV", battery_voltage);
+
+    lv_obj_set_style_text_color(bat_label, accent_color, 0);
     lv_label_set_text(bat_label, icon);
+    lv_obj_set_style_text_color(battery_voltage_label, accent_color, 0);
+    lv_label_set_text(battery_voltage_label, voltage_text);
+    lv_obj_align_to(battery_voltage_label, bat_label, LV_ALIGN_OUT_TOP_MID, 0, -2);
+}
+
+static void create_battery_indicator(void)
+{
+    bat_label = lv_label_create(lv_scr_act());
+    lv_label_set_text(bat_label, LV_SYMBOL_BATTERY_EMPTY);
+    lv_obj_set_pos(bat_label, 241, 196);
+    lv_obj_set_style_text_color(bat_label, lv_color_hex(0x32CD32), 0);
+    lv_obj_set_style_text_font(bat_label, &lv_font_montserrat_26, 0);
+
+    battery_voltage_label = lv_label_create(lv_scr_act());
+    lv_label_set_text(battery_voltage_label, "0.00V");
+    lv_obj_set_style_text_color(battery_voltage_label, lv_color_hex(0x32CD32), 0);
+    lv_obj_set_style_text_font(battery_voltage_label, &lv_font_montserrat_10, 0);
+    lv_obj_align_to(battery_voltage_label, bat_label, LV_ALIGN_OUT_TOP_MID, 0, -2);
+
+    update_battery_indicator();
 }
 
 static int clamp_menu_index(int index)
@@ -793,6 +890,12 @@ void ui_Screen1_screen_init(void) // 创建主界面
     lv_style_init(&focused_style);
     lv_style_set_border_color(&focused_style, lv_color_hex(0xFFD700));
     lv_style_set_border_width(&focused_style, 5);
+    lv_style_set_outline_color(&focused_style, lv_color_hex(0xFFD700));
+    lv_style_set_outline_width(&focused_style, 3);
+    lv_style_set_outline_pad(&focused_style, 2);
+    lv_style_set_shadow_color(&focused_style, lv_color_hex(0xFFD700));
+    lv_style_set_shadow_width(&focused_style, 20);
+    lv_style_set_shadow_opa(&focused_style, LV_OPA_50);
 
     btn1 = lv_btn_create(panel);
     lv_obj_set_size(btn1, 215, 80);
@@ -1052,25 +1155,7 @@ void ui_Screen1_screen_init(void) // 创建主界面
     slider_update_timer = lv_timer_create(update_slider_timer, 300, NULL);
     lv_obj_update_snap(panel, LV_ANIM_OFF);
 
-    /*
-        lv_obj_t *bat_volt_label = lv_label_create(lv_scr_act());
-        lv_label_set_text(bat_volt_label, "100");
-        lv_obj_set_pos(bat_volt_label, 251, 220);
-        lv_obj_set_style_text_color(bat_volt_label, lv_color_hex(0xFFFFFF), 0);
-        lv_obj_set_style_text_font(bat_volt_label, &lv_font_montserrat_10, 0);
-
-        lv_obj_t *bat_volt_label2 = lv_label_create(lv_scr_act());
-        lv_obj_set_pos(bat_volt_label2, 275, 220);
-        lv_label_set_text(bat_volt_label2, "%");
-        lv_obj_set_style_text_color(bat_volt_label2, lv_color_hex(0xFFFFFF), 0);
-        lv_obj_set_style_text_font(bat_volt_label2, &lv_font_montserrat_14, 0);
-       */
-    bat_label = lv_label_create(lv_scr_act());
-    lv_label_set_text(bat_label, " ");
-    lv_obj_set_pos(bat_label, 251, 196);
-    lv_obj_set_style_text_color(bat_label, lv_color_hex(0x32CD32), 0);
-    lv_obj_set_style_text_font(bat_label, &lv_font_montserrat_26, 0);
-    update_battery_indicator();
+    create_battery_indicator();
 
     lv_obj_t *menu_focus_chain[] = {
         btn1,
@@ -1583,7 +1668,13 @@ void power_init(void)
     static lv_style_t focused_style;
     lv_style_init(&focused_style);
     lv_style_set_border_color(&focused_style, lv_color_hex(0xFFD700));
-    lv_style_set_border_width(&focused_style, 3);
+    lv_style_set_border_width(&focused_style, 4);
+    lv_style_set_outline_color(&focused_style, lv_color_hex(0xFFD700));
+    lv_style_set_outline_width(&focused_style, 3);
+    lv_style_set_outline_pad(&focused_style, 2);
+    lv_style_set_shadow_color(&focused_style, lv_color_hex(0xFFD700));
+    lv_style_set_shadow_width(&focused_style, 18);
+    lv_style_set_shadow_opa(&focused_style, LV_OPA_50);
 
     static lv_style_t powerbtn_style;
     lv_style_init(&powerbtn_style);
@@ -1785,6 +1876,7 @@ void pwm_init(void)
         snprintf(pwm_freq_str, sizeof(pwm_freq_str), "%d", pwm_Freq);
         lv_textarea_set_text(fre, pwm_freq_str);
     }
+    suppress_ui_input_focus(fre);
 
     duty = lv_textarea_create(lv_scr_act()); /* 创建文本框 */
     lv_textarea_set_placeholder_text(duty, "0-100");
@@ -1797,6 +1889,7 @@ void pwm_init(void)
         snprintf(pwm_duty_str, sizeof(pwm_duty_str), "%d", pwm_Duty);
         lv_textarea_set_text(duty, pwm_duty_str);
     }
+    suppress_ui_input_focus(duty);
 
     lv_obj_t *fre_label1 = lv_label_create(lv_scr_act()); // 将文本标签添加到圆角矩形上
     lv_label_set_text(fre_label1, "#FFD700 FRE#");        // 设置文本内容
@@ -1847,11 +1940,15 @@ void pwm_init(void)
     lv_obj_set_size(pwm_btn, 69, 50);
     lv_obj_set_pos(pwm_btn, 210, 30);
     lv_obj_add_event_cb(pwm_btn, pwm_btn_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(pwm_btn);
     lv_obj_t *pwm_btn_label = lv_label_create(pwm_btn);
     lv_obj_set_style_text_color(pwm_btn_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_align(pwm_btn_label, LV_ALIGN_CENTER, 0, 0);
     lv_label_set_text(pwm_btn_label, "OPEN");
     lv_obj_set_style_text_font(pwm_btn_label, &lv_font_montserrat_20, 0);
+
+    lv_obj_t *pwm_focus_chain[] = {pwm_btn};
+    rebuild_focus_group(pwm_btn, pwm_focus_chain, sizeof(pwm_focus_chain) / sizeof(pwm_focus_chain[0]));
 }
 
 void servo_init(void)
@@ -1891,6 +1988,7 @@ void servo_init(void)
     lv_obj_add_event_cb(servo_angle_text, servo_angle_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(servo_angle_text, servo_angle_event_cb, LV_EVENT_READY, NULL);
     lv_obj_add_event_cb(servo_angle_text, servo_angle_event_cb, LV_EVENT_DEFOCUSED, NULL);
+    suppress_ui_input_focus(servo_angle_text);
 
     lv_obj_t *angle_unit = lv_label_create(lv_scr_act());
     lv_label_set_text(angle_unit, "#FFD700 deg#");
@@ -1910,6 +2008,7 @@ void servo_init(void)
     lv_obj_set_size(minus_btn, 68, 32);
     lv_obj_set_pos(minus_btn, 12, 126);
     lv_obj_add_event_cb(minus_btn, servo_minus_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(minus_btn);
     lv_obj_t *minus_label = lv_label_create(minus_btn);
     lv_label_set_text(minus_label, "-");
     lv_obj_set_style_text_font(minus_label, &lv_font_montserrat_22, 0);
@@ -1920,6 +2019,7 @@ void servo_init(void)
     lv_obj_set_size(plus_btn, 68, 32);
     lv_obj_set_pos(plus_btn, 88, 126);
     lv_obj_add_event_cb(plus_btn, servo_plus_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(plus_btn);
     lv_obj_t *plus_label = lv_label_create(plus_btn);
     lv_label_set_text(plus_label, "+");
     lv_obj_set_style_text_font(plus_label, &lv_font_montserrat_22, 0);
@@ -1933,6 +2033,7 @@ void servo_init(void)
     lv_obj_set_style_bg_color(servo_slider, lv_color_hex(0xFF0000), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(servo_slider, lv_color_hex(0xFFD700), LV_PART_KNOB);
     lv_obj_add_event_cb(servo_slider, servo_slider_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    apply_ui_focus_emphasis(servo_slider);
 
     lv_obj_t *slider_min = lv_label_create(lv_scr_act());
     lv_label_set_text(slider_min, "0");
@@ -1949,6 +2050,7 @@ void servo_init(void)
     lv_obj_set_size(preset0_btn, 92, 32);
     lv_obj_set_pos(preset0_btn, 12, 166);
     lv_obj_add_event_cb(preset0_btn, servo_preset_0_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(preset0_btn);
     lv_obj_t *preset0_label = lv_label_create(preset0_btn);
     lv_label_set_text(preset0_label, "0 deg");
     lv_obj_set_style_text_font(preset0_label, &lv_font_montserrat_14, 0);
@@ -1959,6 +2061,7 @@ void servo_init(void)
     lv_obj_set_size(preset_center_btn, 92, 32);
     lv_obj_set_pos(preset_center_btn, 110, 166);
     lv_obj_add_event_cb(preset_center_btn, servo_preset_center_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(preset_center_btn);
     lv_obj_t *preset_center_label = lv_label_create(preset_center_btn);
     lv_label_set_text(preset_center_label, "Center");
     lv_obj_set_style_text_font(preset_center_label, &lv_font_montserrat_14, 0);
@@ -1969,6 +2072,7 @@ void servo_init(void)
     lv_obj_set_size(preset180_btn, 92, 32);
     lv_obj_set_pos(preset180_btn, 208, 166);
     lv_obj_add_event_cb(preset180_btn, servo_preset_180_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(preset180_btn);
     lv_obj_t *preset180_label = lv_label_create(preset180_btn);
     lv_label_set_text(preset180_label, "180 deg");
     lv_obj_set_style_text_font(preset180_label, &lv_font_montserrat_14, 0);
@@ -2132,6 +2236,7 @@ void uarthelper_init(void)
                             "460800\n"
                             "921600");
     lv_dropdown_set_selected(uart_list, get_baud_dropdown_index(currentBaudRate));
+    apply_ui_focus_emphasis(uart_list);
 
     static lv_style_t uart_style;
     lv_style_init(&uart_style);
@@ -2144,11 +2249,15 @@ void uarthelper_init(void)
     lv_obj_set_size(uart_btn, 65, 52);
     lv_obj_set_pos(uart_btn, 100, 20);
     lv_obj_add_event_cb(uart_btn, uart_btn_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(uart_btn);
     lv_obj_t *uart_btn_label = lv_label_create(uart_btn);
     lv_obj_set_style_text_color(uart_btn_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_align(uart_btn_label, LV_ALIGN_CENTER, 0, 0);
     lv_label_set_text(uart_btn_label, "OPEN");
     lv_obj_set_style_text_font(uart_btn_label, &lv_font_montserrat_20, 0);
+
+    lv_obj_t *uart_focus_chain[] = {uart_list, uart_btn};
+    rebuild_focus_group(uart_list, uart_focus_chain, sizeof(uart_focus_chain) / sizeof(uart_focus_chain[0]));
 }
 
 void i2c_init(void)
@@ -2229,6 +2338,7 @@ void i2c_init(void)
     lv_obj_set_pos(i2c_mode_list, 92, 24);
     lv_dropdown_set_options(i2c_mode_list, "Bridge\nListen");
     lv_dropdown_set_selected(i2c_mode_list, 0);
+    apply_ui_focus_emphasis(i2c_mode_list);
 
     static lv_style_t i2con_style;
     lv_style_init(&i2con_style);
@@ -2241,11 +2351,15 @@ void i2c_init(void)
     lv_obj_set_size(i2con, 90, 45);
     lv_obj_set_pos(i2con, 180, 20);
     lv_obj_add_event_cb(i2con, i2conbtn_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(i2con);
     lv_obj_t *i2con_label = lv_label_create(i2con);
     lv_obj_set_style_text_color(i2con_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_align(i2con_label, LV_ALIGN_CENTER, 0, 0);
     lv_label_set_text(i2con_label, "OPEN");
     lv_obj_set_style_text_font(i2con_label, &lv_font_montserrat_24, 0);
+
+    lv_obj_t *i2c_focus_chain[] = {i2c_mode_list, i2con};
+    rebuild_focus_group(i2c_mode_list, i2c_focus_chain, sizeof(i2c_focus_chain) / sizeof(i2c_focus_chain[0]));
 }
 
 void spi_init(void)
@@ -2352,11 +2466,15 @@ void spi_init(void)
     lv_obj_set_size(spicon, 90, 45);
     lv_obj_set_pos(spicon, 180, 20);
     lv_obj_add_event_cb(spicon, spiconbtn_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(spicon);
     lv_obj_t *spicon_label = lv_label_create(spicon);
     lv_obj_set_style_text_color(spicon_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_align(spicon_label, LV_ALIGN_CENTER, 0, 0);
     lv_label_set_text(spicon_label, "OPEN");
     lv_obj_set_style_text_font(spicon_label, &lv_font_montserrat_24, 0);
+
+    lv_obj_t *spi_focus_chain[] = {spicon};
+    rebuild_focus_group(spicon, spi_focus_chain, sizeof(spi_focus_chain) / sizeof(spi_focus_chain[0]));
 }
 
 void voltmeter_init(void)
@@ -2633,6 +2751,8 @@ void wirelessuart_init(void)
                             "I2C Listen\n"
                             "SPI");
     lv_dropdown_set_selected(wireless_uart_list, get_baud_dropdown_index(currentBaudRate));
+    lv_obj_add_event_cb(wireless_uart_list, ble_mode_dropdown_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    apply_ui_focus_emphasis(wireless_uart_list);
 
     wireless_uart_extarea = lv_textarea_create(lv_scr_act());
     lv_obj_set_size(wireless_uart_extarea, 269, 120);
@@ -2650,11 +2770,48 @@ void wirelessuart_init(void)
     lv_obj_set_size(wireless_uart_btn, 65, 52);
     lv_obj_set_pos(wireless_uart_btn, 100, 20);
     lv_obj_add_event_cb(wireless_uart_btn, wireless_uart_btn_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(wireless_uart_btn);
     lv_obj_t *wireless_uart_btn_label = lv_label_create(wireless_uart_btn);
     lv_obj_set_style_text_color(wireless_uart_btn_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_align(wireless_uart_btn_label, LV_ALIGN_CENTER, 0, 0);
     lv_label_set_text(wireless_uart_btn_label, "OPEN");
     lv_obj_set_style_text_font(wireless_uart_btn_label, &lv_font_montserrat_20, 0);
+
+    static const lv_coord_t pin_x_positions[5] = {6, 56, 106, 156, 206};
+    for (uint8_t idx = 0; idx < 5; ++idx)
+    {
+        ble_pin_blocks[idx] = lv_obj_create(lv_scr_act());
+        lv_obj_remove_style(ble_pin_blocks[idx], 0, LV_PART_SCROLLBAR);
+        lv_obj_set_size(ble_pin_blocks[idx], 50, 35);
+        lv_obj_set_pos(ble_pin_blocks[idx], pin_x_positions[idx], 205);
+        lv_obj_set_style_radius(ble_pin_blocks[idx], 5, LV_PART_MAIN);
+
+        ble_pin_number_labels[idx] = lv_label_create(ble_pin_blocks[idx]);
+        lv_obj_set_style_text_font(ble_pin_number_labels[idx], &lv_font_montserrat_12, 0);
+        lv_obj_align(ble_pin_number_labels[idx], LV_ALIGN_TOP_MID, 0, 2);
+
+        ble_pin_name_labels[idx] = lv_label_create(ble_pin_blocks[idx]);
+        lv_obj_set_style_text_font(ble_pin_name_labels[idx], &lv_font_montserrat_16, 0);
+        lv_obj_align(ble_pin_name_labels[idx], LV_ALIGN_BOTTOM_MID, 0, 0);
+    }
+
+    ble_mode_hint_label = lv_label_create(lv_scr_act());
+    lv_label_set_text(ble_mode_hint_label, "#FFD700 ROW1#");
+    lv_obj_set_style_text_font(ble_mode_hint_label, &lv_font_montserrat_20, 0);
+    lv_obj_set_pos(ble_mode_hint_label, 180, 210);
+    lv_label_set_recolor(ble_mode_hint_label, true);
+
+    ble_mode_title_label = lv_label_create(lv_scr_act());
+    lv_obj_set_style_text_color(ble_mode_title_label, lv_color_hex(0x1E90FF), 0);
+    lv_label_set_text(ble_mode_title_label, LV_SYMBOL_BLUETOOTH "BLE");
+    lv_obj_set_style_text_font(ble_mode_title_label, &lv_font_montserrat_28, 0);
+    lv_obj_set_pos(ble_mode_title_label, 6, 32);
+    lv_label_set_recolor(ble_mode_title_label, true);
+
+    update_ble_mode_ui_from_selection(wireless_uart_list);
+
+    lv_obj_t *ble_focus_chain[] = {wireless_uart_list, wireless_uart_btn};
+    rebuild_focus_group(wireless_uart_list, ble_focus_chain, sizeof(ble_focus_chain) / sizeof(ble_focus_chain[0]));
 }
 
 void FREcount_init(void)
@@ -2732,7 +2889,7 @@ void settings_init(void)
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
 
     lv_obj_t *settings_panel = lv_obj_create(lv_scr_act());
-    lv_obj_set_size(settings_panel, 320, 240);
+    lv_obj_set_size(settings_panel, 288, 240);
     lv_obj_set_pos(settings_panel, 0, 0);
     lv_obj_set_style_bg_color(settings_panel, lv_color_hex(0x000000), 0);
     lv_obj_set_style_border_width(settings_panel, 0, 0);
@@ -2751,152 +2908,381 @@ void settings_init(void)
     char preset_3v3_str[8];
     char preset_default_str[8];
     char buzzer_str[8];
+    uint16_t log_channel_index = 1;
+    uint16_t log_level_index = 2;
     snprintf(preset_11v_str, sizeof(preset_11v_str), "%d", power_preset_11v);
     snprintf(preset_5v_str, sizeof(preset_5v_str), "%d", power_preset_5v);
     snprintf(preset_3v3_str, sizeof(preset_3v3_str), "%d", power_preset_3v3);
     snprintf(preset_default_str, sizeof(preset_default_str), "%d", power_boot_preset);
     snprintf(buzzer_str, sizeof(buzzer_str), "%.1f", buzzer_volume_percent);
+    switch (get_app_log_channel())
+    {
+    case APP_LOG_CHANNEL_UART0:
+        log_channel_index = 0;
+        break;
+    case APP_LOG_CHANNEL_USB:
+        log_channel_index = 1;
+        break;
+    case APP_LOG_CHANNEL_NONE:
+        log_channel_index = 2;
+        break;
+    default:
+        log_channel_index = 1;
+        break;
+    }
+    switch (get_app_log_level())
+    {
+    case APP_LOG_LEVEL_ERROR:
+        log_level_index = 0;
+        break;
+    case APP_LOG_LEVEL_WARN:
+        log_level_index = 1;
+        break;
+    case APP_LOG_LEVEL_INFO:
+        log_level_index = 2;
+        break;
+    case APP_LOG_LEVEL_DEBUG:
+        log_level_index = 3;
+        break;
+    default:
+        log_level_index = 2;
+        break;
+    }
+
+    static bool settings_styles_ready = false;
+    static lv_style_t settings_card_style;
+    static lv_style_t settings_btn_style;
+    static lv_style_t settings_input_style;
+    static lv_style_t settings_dropdown_style;
+    if (!settings_styles_ready)
+    {
+        lv_style_init(&settings_card_style);
+        lv_style_set_bg_color(&settings_card_style, lv_color_hex(0x101010));
+        lv_style_set_border_color(&settings_card_style, lv_color_hex(0xFF0000));
+        lv_style_set_border_width(&settings_card_style, 3);
+        lv_style_set_radius(&settings_card_style, 20);
+        lv_style_set_pad_all(&settings_card_style, 0);
+        lv_style_set_shadow_width(&settings_card_style, 0);
+
+        lv_style_init(&settings_btn_style);
+        lv_style_set_bg_color(&settings_btn_style, lv_color_hex(0x000000));
+        lv_style_set_border_color(&settings_btn_style, lv_color_hex(0xFF0000));
+        lv_style_set_border_width(&settings_btn_style, 3);
+        lv_style_set_radius(&settings_btn_style, 16);
+        lv_style_set_pad_left(&settings_btn_style, 10);
+        lv_style_set_pad_right(&settings_btn_style, 10);
+        lv_style_set_pad_top(&settings_btn_style, 6);
+        lv_style_set_pad_bottom(&settings_btn_style, 6);
+        lv_style_set_text_color(&settings_btn_style, lv_color_hex(0xFFFFFF));
+
+        lv_style_init(&settings_input_style);
+        lv_style_set_bg_color(&settings_input_style, lv_color_hex(0x050505));
+        lv_style_set_border_color(&settings_input_style, lv_color_hex(0xFF0000));
+        lv_style_set_border_width(&settings_input_style, 2);
+        lv_style_set_radius(&settings_input_style, 14);
+        lv_style_set_pad_left(&settings_input_style, 8);
+        lv_style_set_pad_right(&settings_input_style, 8);
+        lv_style_set_pad_top(&settings_input_style, 7);
+        lv_style_set_pad_bottom(&settings_input_style, 7);
+        lv_style_set_text_color(&settings_input_style, lv_color_hex(0xFFFFFF));
+
+        lv_style_init(&settings_dropdown_style);
+        lv_style_set_bg_color(&settings_dropdown_style, lv_color_hex(0x050505));
+        lv_style_set_border_color(&settings_dropdown_style, lv_color_hex(0xFF0000));
+        lv_style_set_border_width(&settings_dropdown_style, 2);
+        lv_style_set_radius(&settings_dropdown_style, 14);
+        lv_style_set_pad_left(&settings_dropdown_style, 8);
+        lv_style_set_pad_right(&settings_dropdown_style, 8);
+        lv_style_set_pad_top(&settings_dropdown_style, 7);
+        lv_style_set_pad_bottom(&settings_dropdown_style, 7);
+        lv_style_set_text_color(&settings_dropdown_style, lv_color_hex(0xFFFFFF));
+
+        settings_styles_ready = true;
+    }
 
     lv_obj_t *title = lv_label_create(settings_panel);
     lv_label_set_text(title, "#00FFFF Settings#");
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(title, 16, 8);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_24, 0);
+    lv_obj_set_pos(title, 12, 6);
     lv_label_set_recolor(title, true);
 
-    static lv_style_t settings_btn_style;
-    lv_style_init(&settings_btn_style);
-    lv_style_set_bg_color(&settings_btn_style, lv_color_hex(0x1F1F1F));
-    lv_style_set_border_color(&settings_btn_style, lv_color_hex(0xFF0000));
-    lv_style_set_border_width(&settings_btn_style, 2);
-    lv_style_set_radius(&settings_btn_style, 8);
+    lv_obj_t *title_note = lv_label_create(settings_panel);
+    lv_label_set_text(title_note, "Scroll for more options.");
+    lv_obj_set_width(title_note, 240);
+    lv_label_set_long_mode(title_note, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(title_note, lv_color_hex(0xB8B8B8), 0);
+    lv_obj_set_style_text_font(title_note, &lv_font_montserrat_12, 0);
+    lv_obj_set_pos(title_note, 12, 34);
 
-    lv_obj_t *buzzer_label = lv_label_create(settings_panel);
-    lv_label_set_text(buzzer_label, "#87CEFA Buzzer % #");
-    lv_obj_set_style_text_font(buzzer_label, &lv_font_montserrat_18, 0);
-    lv_obj_set_pos(buzzer_label, 16, 74);
-    lv_label_set_recolor(buzzer_label, true);
+    lv_obj_t *audio_card = lv_obj_create(settings_panel);
+    lv_obj_add_style(audio_card, &settings_card_style, 0);
+    lv_obj_remove_style(audio_card, NULL, LV_PART_SCROLLBAR);
+    lv_obj_clear_flag(audio_card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(audio_card, 272, 72);
+    lv_obj_set_pos(audio_card, 8, 54);
 
-    buzzer_volume = lv_textarea_create(settings_panel);
+    lv_obj_t *audio_title = lv_label_create(audio_card);
+    lv_label_set_text(audio_title, "#00FFFF Audio#");
+    lv_obj_set_style_text_font(audio_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(audio_title, 10, 8);
+    lv_label_set_recolor(audio_title, true);
+
+    lv_obj_t *audio_label = lv_label_create(audio_card);
+    lv_label_set_text(audio_label, "Buzzer %");
+    lv_obj_set_style_text_font(audio_label, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(audio_label, 10, 38);
+
+    buzzer_volume = lv_textarea_create(audio_card);
+    lv_obj_add_style(buzzer_volume, &settings_input_style, 0);
     lv_textarea_set_one_line(buzzer_volume, true);
     lv_textarea_set_text(buzzer_volume, buzzer_str);
     lv_textarea_set_placeholder_text(buzzer_volume, "0.0-100.0");
-    lv_obj_set_size(buzzer_volume, 86, 36);
-    lv_obj_set_pos(buzzer_volume, 118, 68);
-    lv_obj_set_style_text_font(buzzer_volume, &lv_font_montserrat_18, LV_PART_MAIN);
+    lv_obj_set_size(buzzer_volume, 80, 30);
+    lv_obj_set_pos(buzzer_volume, 90, 34);
+    lv_obj_set_style_text_font(buzzer_volume, &lv_font_montserrat_14, LV_PART_MAIN);
     lv_obj_add_event_cb(buzzer_volume, buzzertext_event_handler, LV_EVENT_CLICKED, NULL);
+    suppress_ui_input_focus(buzzer_volume);
 
-    lv_obj_t *buzzer_apply = lv_btn_create(settings_panel);
+    lv_obj_t *buzzer_apply = lv_btn_create(audio_card);
     lv_obj_add_style(buzzer_apply, &settings_btn_style, 0);
-    lv_obj_set_size(buzzer_apply, 62, 36);
-    lv_obj_set_pos(buzzer_apply, 210, 68);
+    lv_obj_set_size(buzzer_apply, 72, 30);
+    lv_obj_set_pos(buzzer_apply, 186, 34);
     lv_obj_add_event_cb(buzzer_apply, buzzer_apply_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(buzzer_apply);
     lv_obj_t *buzzer_apply_label = lv_label_create(buzzer_apply);
-    lv_label_set_text(buzzer_apply_label, "SET");
-    lv_obj_set_style_text_font(buzzer_apply_label, &lv_font_montserrat_16, 0);
+    lv_label_set_text(buzzer_apply_label, "APPLY");
+    lv_obj_set_style_text_font(buzzer_apply_label, &lv_font_montserrat_14, 0);
     lv_obj_center(buzzer_apply_label);
 
-    lv_obj_t *subtitle = lv_label_create(settings_panel);
-    lv_label_set_text(subtitle, "#FFD700 Power preset raw value: 1-126#");
-    lv_obj_set_style_text_font(subtitle, &lv_font_montserrat_14, 0);
-    lv_obj_set_pos(subtitle, 16, 108);
-    lv_label_set_recolor(subtitle, true);
+    lv_obj_t *power_card = lv_obj_create(settings_panel);
+    lv_obj_add_style(power_card, &settings_card_style, 0);
+    lv_obj_remove_style(power_card, NULL, LV_PART_SCROLLBAR);
+    lv_obj_clear_flag(power_card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(power_card, 272, 186);
+    lv_obj_set_pos(power_card, 8, 134);
 
-    lv_obj_t *preset3_label = lv_label_create(settings_panel);
+    lv_obj_t *power_title = lv_label_create(power_card);
+    lv_label_set_text(power_title, "#00FFFF Power Presets#");
+    lv_obj_set_style_text_font(power_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(power_title, 10, 8);
+    lv_label_set_recolor(power_title, true);
+
+    lv_obj_t *power_note = lv_label_create(power_card);
+    lv_label_set_text(power_note, "Raw value range: 1-126");
+    lv_obj_set_style_text_color(power_note, lv_color_hex(0xC8C8C8), 0);
+    lv_obj_set_style_text_font(power_note, &lv_font_montserrat_12, 0);
+    lv_obj_set_pos(power_note, 10, 28);
+
+    lv_obj_t *preset3_label = lv_label_create(power_card);
     lv_label_set_text(preset3_label, "3V3");
-    lv_obj_set_style_text_font(preset3_label, &lv_font_montserrat_18, 0);
-    lv_obj_set_pos(preset3_label, 16, 130);
+    lv_obj_set_style_text_font(preset3_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(preset3_label, 10, 56);
 
-    power_value_3v3 = lv_textarea_create(settings_panel);
+    power_value_3v3 = lv_textarea_create(power_card);
+    lv_obj_add_style(power_value_3v3, &settings_input_style, 0);
     lv_textarea_set_one_line(power_value_3v3, true);
     lv_textarea_set_text(power_value_3v3, preset_3v3_str);
     lv_textarea_set_placeholder_text(power_value_3v3, "1-126");
-    lv_obj_set_size(power_value_3v3, 84, 34);
-    lv_obj_set_pos(power_value_3v3, 72, 124);
-    lv_obj_set_style_text_font(power_value_3v3, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_size(power_value_3v3, 76, 30);
+    lv_obj_set_pos(power_value_3v3, 78, 48);
+    lv_obj_set_style_text_font(power_value_3v3, &lv_font_montserrat_14, LV_PART_MAIN);
     lv_obj_add_event_cb(power_value_3v3, power_value_text_event_handler, LV_EVENT_CLICKED, NULL);
+    suppress_ui_input_focus(power_value_3v3);
 
-    lv_obj_t *preset3_btn = lv_btn_create(settings_panel);
+    lv_obj_t *preset3_btn = lv_btn_create(power_card);
     lv_obj_add_style(preset3_btn, &settings_btn_style, 0);
-    lv_obj_set_size(preset3_btn, 68, 34);
-    lv_obj_set_pos(preset3_btn, 168, 124);
+    lv_obj_set_size(preset3_btn, 82, 30);
+    lv_obj_set_pos(preset3_btn, 176, 48);
     lv_obj_add_event_cb(preset3_btn, save_3v3_preset_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(preset3_btn);
     lv_obj_t *preset3_btn_label = lv_label_create(preset3_btn);
     lv_label_set_text(preset3_btn_label, "SAVE");
-    lv_obj_set_style_text_font(preset3_btn_label, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(preset3_btn_label, &lv_font_montserrat_14, 0);
     lv_obj_center(preset3_btn_label);
 
-    lv_obj_t *preset5_label = lv_label_create(settings_panel);
+    lv_obj_t *preset5_label = lv_label_create(power_card);
     lv_label_set_text(preset5_label, "5V");
-    lv_obj_set_style_text_font(preset5_label, &lv_font_montserrat_18, 0);
-    lv_obj_set_pos(preset5_label, 16, 166);
+    lv_obj_set_style_text_font(preset5_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(preset5_label, 10, 92);
 
-    power_value_5v = lv_textarea_create(settings_panel);
+    power_value_5v = lv_textarea_create(power_card);
+    lv_obj_add_style(power_value_5v, &settings_input_style, 0);
     lv_textarea_set_one_line(power_value_5v, true);
     lv_textarea_set_text(power_value_5v, preset_5v_str);
     lv_textarea_set_placeholder_text(power_value_5v, "1-126");
-    lv_obj_set_size(power_value_5v, 84, 34);
-    lv_obj_set_pos(power_value_5v, 72, 160);
-    lv_obj_set_style_text_font(power_value_5v, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_size(power_value_5v, 76, 30);
+    lv_obj_set_pos(power_value_5v, 78, 84);
+    lv_obj_set_style_text_font(power_value_5v, &lv_font_montserrat_14, LV_PART_MAIN);
     lv_obj_add_event_cb(power_value_5v, power_value_text_event_handler, LV_EVENT_CLICKED, NULL);
+    suppress_ui_input_focus(power_value_5v);
 
-    lv_obj_t *preset5_btn = lv_btn_create(settings_panel);
+    lv_obj_t *preset5_btn = lv_btn_create(power_card);
     lv_obj_add_style(preset5_btn, &settings_btn_style, 0);
-    lv_obj_set_size(preset5_btn, 68, 34);
-    lv_obj_set_pos(preset5_btn, 168, 160);
+    lv_obj_set_size(preset5_btn, 82, 30);
+    lv_obj_set_pos(preset5_btn, 176, 84);
     lv_obj_add_event_cb(preset5_btn, save_5v_preset_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(preset5_btn);
     lv_obj_t *preset5_btn_label = lv_label_create(preset5_btn);
     lv_label_set_text(preset5_btn_label, "SAVE");
-    lv_obj_set_style_text_font(preset5_btn_label, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(preset5_btn_label, &lv_font_montserrat_14, 0);
     lv_obj_center(preset5_btn_label);
 
-    lv_obj_t *preset11_label = lv_label_create(settings_panel);
+    lv_obj_t *preset11_label = lv_label_create(power_card);
     lv_label_set_text(preset11_label, "11V");
-    lv_obj_set_style_text_font(preset11_label, &lv_font_montserrat_18, 0);
-    lv_obj_set_pos(preset11_label, 16, 202);
+    lv_obj_set_style_text_font(preset11_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(preset11_label, 10, 128);
 
-    power_value_11v = lv_textarea_create(settings_panel);
+    power_value_11v = lv_textarea_create(power_card);
+    lv_obj_add_style(power_value_11v, &settings_input_style, 0);
     lv_textarea_set_one_line(power_value_11v, true);
     lv_textarea_set_text(power_value_11v, preset_11v_str);
     lv_textarea_set_placeholder_text(power_value_11v, "1-126");
-    lv_obj_set_size(power_value_11v, 84, 34);
-    lv_obj_set_pos(power_value_11v, 72, 196);
-    lv_obj_set_style_text_font(power_value_11v, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_size(power_value_11v, 76, 30);
+    lv_obj_set_pos(power_value_11v, 78, 120);
+    lv_obj_set_style_text_font(power_value_11v, &lv_font_montserrat_14, LV_PART_MAIN);
     lv_obj_add_event_cb(power_value_11v, power_value_text_event_handler, LV_EVENT_CLICKED, NULL);
+    suppress_ui_input_focus(power_value_11v);
 
-    lv_obj_t *preset11_btn = lv_btn_create(settings_panel);
+    lv_obj_t *preset11_btn = lv_btn_create(power_card);
     lv_obj_add_style(preset11_btn, &settings_btn_style, 0);
-    lv_obj_set_size(preset11_btn, 68, 34);
-    lv_obj_set_pos(preset11_btn, 168, 196);
+    lv_obj_set_size(preset11_btn, 82, 30);
+    lv_obj_set_pos(preset11_btn, 176, 120);
     lv_obj_add_event_cb(preset11_btn, save_11v_preset_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(preset11_btn);
     lv_obj_t *preset11_btn_label = lv_label_create(preset11_btn);
     lv_label_set_text(preset11_btn_label, "SAVE");
-    lv_obj_set_style_text_font(preset11_btn_label, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(preset11_btn_label, &lv_font_montserrat_14, 0);
     lv_obj_center(preset11_btn_label);
 
-    lv_obj_t *default_label = lv_label_create(settings_panel);
+    lv_obj_t *default_label = lv_label_create(power_card);
     lv_label_set_text(default_label, "Default");
-    lv_obj_set_style_text_font(default_label, &lv_font_montserrat_16, 0);
-    lv_obj_set_pos(default_label, 16, 234);
+    lv_obj_set_style_text_font(default_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(default_label, 10, 164);
 
-    power_value_default = lv_textarea_create(settings_panel);
+    power_value_default = lv_textarea_create(power_card);
+    lv_obj_add_style(power_value_default, &settings_input_style, 0);
     lv_textarea_set_one_line(power_value_default, true);
     lv_textarea_set_text(power_value_default, preset_default_str);
     lv_textarea_set_placeholder_text(power_value_default, "3V3 raw");
-    lv_obj_set_size(power_value_default, 84, 30);
-    lv_obj_set_pos(power_value_default, 72, 230);
-    lv_obj_set_style_text_font(power_value_default, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_size(power_value_default, 76, 30);
+    lv_obj_set_pos(power_value_default, 78, 156);
+    lv_obj_set_style_text_font(power_value_default, &lv_font_montserrat_14, LV_PART_MAIN);
     lv_obj_add_event_cb(power_value_default, power_value_text_event_handler, LV_EVENT_CLICKED, NULL);
+    suppress_ui_input_focus(power_value_default);
 
-    lv_obj_t *default_btn = lv_btn_create(settings_panel);
+    lv_obj_t *default_btn = lv_btn_create(power_card);
     lv_obj_add_style(default_btn, &settings_btn_style, 0);
-    lv_obj_set_size(default_btn, 68, 30);
-    lv_obj_set_pos(default_btn, 168, 230);
+    lv_obj_set_size(default_btn, 82, 30);
+    lv_obj_set_pos(default_btn, 176, 156);
     lv_obj_add_event_cb(default_btn, save_default_preset_event_cb, LV_EVENT_CLICKED, NULL);
+    apply_ui_focus_emphasis(default_btn);
     lv_obj_t *default_btn_label = lv_label_create(default_btn);
     lv_label_set_text(default_btn_label, "SAVE");
-    lv_obj_set_style_text_font(default_btn_label, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(default_btn_label, &lv_font_montserrat_14, 0);
     lv_obj_center(default_btn_label);
 
+    lv_obj_t *transport_card = lv_obj_create(settings_panel);
+    lv_obj_add_style(transport_card, &settings_card_style, 0);
+    lv_obj_remove_style(transport_card, NULL, LV_PART_SCROLLBAR);
+    lv_obj_clear_flag(transport_card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(transport_card, 272, 96);
+    lv_obj_set_pos(transport_card, 8, 328);
+
+    lv_obj_t *transport_title = lv_label_create(transport_card);
+    lv_label_set_text(transport_title, "#00FFFF Transport#");
+    lv_obj_set_style_text_font(transport_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(transport_title, 10, 8);
+    lv_label_set_recolor(transport_title, true);
+
+    lv_obj_t *ble_usb_label = lv_label_create(transport_card);
+    lv_label_set_text(ble_usb_label, "BLE+USB link");
+    lv_obj_set_style_text_font(ble_usb_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(ble_usb_label, 10, 36);
+
+    lv_obj_t *ble_usb_switch = lv_switch_create(transport_card);
+    lv_obj_set_pos(ble_usb_switch, 186, 30);
+    if (get_ble_usb_passthrough_enabled())
+    {
+        lv_obj_add_state(ble_usb_switch, LV_STATE_CHECKED);
+    }
+    lv_obj_add_event_cb(ble_usb_switch, ble_usb_passthrough_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    apply_ui_focus_emphasis(ble_usb_switch);
+
+    lv_obj_t *ble_usb_note = lv_label_create(transport_card);
+    lv_label_set_text(ble_usb_note, "When ON, BLE debug also claims USB for the same protocol path.");
+    lv_obj_set_width(ble_usb_note, 248);
+    lv_label_set_long_mode(ble_usb_note, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(ble_usb_note, lv_color_hex(0xB8B8B8), 0);
+    lv_obj_set_style_text_font(ble_usb_note, &lv_font_montserrat_12, 0);
+    lv_obj_set_pos(ble_usb_note, 10, 58);
+
+    lv_obj_t *log_card = lv_obj_create(settings_panel);
+    lv_obj_add_style(log_card, &settings_card_style, 0);
+    lv_obj_remove_style(log_card, NULL, LV_PART_SCROLLBAR);
+    lv_obj_clear_flag(log_card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(log_card, 272, 160);
+    lv_obj_set_pos(log_card, 8, 432);
+
+    lv_obj_t *log_title = lv_label_create(log_card);
+    lv_label_set_text(log_title, "#00FFFF Logging#");
+    lv_obj_set_style_text_font(log_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(log_title, 10, 8);
+    lv_label_set_recolor(log_title, true);
+
+    lv_obj_t *log_enable_label = lv_label_create(log_card);
+    lv_label_set_text(log_enable_label, "Enable");
+    lv_obj_set_style_text_font(log_enable_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(log_enable_label, 10, 34);
+
+    lv_obj_t *log_enable_switch = lv_switch_create(log_card);
+    lv_obj_set_pos(log_enable_switch, 186, 28);
+    if (get_app_log_enabled())
+    {
+        lv_obj_add_state(log_enable_switch, LV_STATE_CHECKED);
+    }
+    lv_obj_add_event_cb(log_enable_switch, log_enabled_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    apply_ui_focus_emphasis(log_enable_switch);
+
+    lv_obj_t *log_channel_label = lv_label_create(log_card);
+    lv_label_set_text(log_channel_label, "Channel");
+    lv_obj_set_style_text_font(log_channel_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(log_channel_label, 10, 68);
+
+    lv_obj_t *log_channel_list = lv_dropdown_create(log_card);
+    lv_obj_add_style(log_channel_list, &settings_dropdown_style, 0);
+    lv_dropdown_set_options(log_channel_list, "UART0\nUSB\nNONE");
+    lv_dropdown_set_selected(log_channel_list, log_channel_index);
+    lv_obj_set_size(log_channel_list, 136, 30);
+    lv_obj_set_pos(log_channel_list, 122, 60);
+    lv_obj_set_style_text_font(log_channel_list, &lv_font_montserrat_14, LV_PART_MAIN);
+    lv_obj_set_style_text_font(log_channel_list, &lv_font_montserrat_14, LV_PART_SELECTED);
+    lv_obj_set_style_text_font(log_channel_list, &lv_font_montserrat_14, LV_PART_ITEMS);
+    lv_obj_add_event_cb(log_channel_list, log_channel_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    apply_ui_focus_emphasis(log_channel_list);
+
+    lv_obj_t *log_level_label = lv_label_create(log_card);
+    lv_label_set_text(log_level_label, "Level");
+    lv_obj_set_style_text_font(log_level_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(log_level_label, 10, 102);
+
+    lv_obj_t *log_level_list = lv_dropdown_create(log_card);
+    lv_obj_add_style(log_level_list, &settings_dropdown_style, 0);
+    lv_dropdown_set_options(log_level_list, "ERROR\nWARN\nINFO\nDEBUG");
+    lv_dropdown_set_selected(log_level_list, log_level_index);
+    lv_obj_set_size(log_level_list, 136, 30);
+    lv_obj_set_pos(log_level_list, 122, 94);
+    lv_obj_set_style_text_font(log_level_list, &lv_font_montserrat_14, LV_PART_MAIN);
+    lv_obj_set_style_text_font(log_level_list, &lv_font_montserrat_14, LV_PART_SELECTED);
+    lv_obj_set_style_text_font(log_level_list, &lv_font_montserrat_14, LV_PART_ITEMS);
+    lv_obj_add_event_cb(log_level_list, log_level_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    apply_ui_focus_emphasis(log_level_list);
+
+    lv_obj_t *log_note = lv_label_create(log_card);
+    lv_label_set_text(log_note, "Bridge pages temporarily mute logs and restore this config when they exit.");
+    lv_obj_set_width(log_note, 248);
+    lv_label_set_long_mode(log_note, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(log_note, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(log_note, 16, 512);
     buzzer_keyboard = lv_keyboard_create(lv_scr_act());
     lv_keyboard_set_mode(buzzer_keyboard, LV_KEYBOARD_MODE_NUMBER);
     lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
@@ -2912,6 +3298,10 @@ void settings_init(void)
         preset5_btn,
         preset11_btn,
         default_btn,
+        ble_usb_switch,
+        log_enable_switch,
+        log_channel_list,
+        log_level_list,
     };
     rebuild_focus_group(buzzer_apply, settings_focus_chain, sizeof(settings_focus_chain) / sizeof(settings_focus_chain[0]));
 }
@@ -2922,7 +3312,65 @@ void readme_init(void)
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
+    lv_obj_clear_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
 
+    lv_obj_t *title = lv_label_create(lv_scr_act());
+    lv_label_set_text(title, "#00FFFF Device INFO#");
+    lv_label_set_recolor(title, true);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_24, 0);
+    lv_obj_set_pos(title, 12, 6);
+
+    lv_obj_t *subtitle = lv_label_create(lv_scr_act());
+    lv_label_set_text(subtitle, "当前固件与关键运行参数快照");
+    lv_obj_set_style_text_color(subtitle, lv_color_hex(0xB0B0B0), 0);
+    lv_obj_set_style_text_font(subtitle, &lv_font_montserrat_12, 0);
+    lv_obj_set_pos(subtitle, 12, 34);
+
+    char info_text[640];
+    build_device_info_snapshot(info_text, sizeof(info_text));
+
+    static lv_style_t info_card_style;
+    static lv_style_t info_box_style;
+    static bool info_styles_ready = false;
+    if (!info_styles_ready)
+    {
+        lv_style_init(&info_card_style);
+        lv_style_set_bg_color(&info_card_style, lv_color_hex(0x000000));
+        lv_style_set_border_color(&info_card_style, lv_color_hex(0xFF0000));
+        lv_style_set_border_width(&info_card_style, 3);
+        lv_style_set_radius(&info_card_style, 20);
+        lv_style_set_pad_all(&info_card_style, 0);
+
+        lv_style_init(&info_box_style);
+        lv_style_set_bg_color(&info_box_style, lv_color_hex(0x000000));
+        lv_style_set_border_width(&info_box_style, 0);
+        lv_style_set_outline_width(&info_box_style, 0);
+        lv_style_set_shadow_width(&info_box_style, 0);
+        lv_style_set_radius(&info_box_style, 16);
+        lv_style_set_pad_left(&info_box_style, 6);
+        lv_style_set_pad_right(&info_box_style, 6);
+        lv_style_set_pad_top(&info_box_style, 6);
+        lv_style_set_pad_bottom(&info_box_style, 6);
+        lv_style_set_text_color(&info_box_style, lv_color_hex(0xFFFFFF));
+
+        info_styles_ready = true;
+    }
+
+    lv_obj_t *info_card = lv_obj_create(lv_scr_act());
+    lv_obj_add_style(info_card, &info_card_style, 0);
+    lv_obj_remove_style(info_card, NULL, LV_PART_SCROLLBAR);
+    lv_obj_clear_flag(info_card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(info_card, 272, 182);
+    lv_obj_set_pos(info_card, 8, 54);
+
+    lv_obj_t *info_box = lv_textarea_create(info_card);
+    lv_obj_add_style(info_box, &info_box_style, 0);
+    lv_obj_set_size(info_box, 256, 166);
+    lv_obj_set_pos(info_box, 8, 8);
+    lv_textarea_set_cursor_click_pos(info_box, false);
+    lv_obj_clear_flag(info_box, LV_OBJ_FLAG_CLICK_FOCUSABLE);
+    lv_obj_set_style_text_font(info_box, &lv_font_montserrat_14, 0);
+    lv_textarea_set_text(info_box, info_text);
 }
 
 void ui_init(void)
