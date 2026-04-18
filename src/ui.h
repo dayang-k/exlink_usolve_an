@@ -140,7 +140,6 @@ extern "C"
     LV_IMG_DECLARE(readme_png);
     LV_IMG_DECLARE(pwmint_png);
     LV_IMG_DECLARE(FREcounter_png);
-    LV_IMG_DECLARE(kobe_png);
     LV_IMG_DECLARE(settings_png);
     LV_IMG_DECLARE(servo_png);
 

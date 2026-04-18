@@ -22,5 +22,6 @@
         "board/esp32s3-bridge.cfg"
     ],
     "cmake.ignoreCMakeListsMissing": true,
-    "idf.portWin": "COM69"
+    "C_Cpp.errorSquiggles": "disabled",
+    "idf.portWin": "COM5"
 }

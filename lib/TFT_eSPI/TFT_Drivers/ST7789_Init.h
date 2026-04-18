@@ -102,6 +102,38 @@
   writedata(0x00);
   writedata(0x00);
 
+  // writecommand(ST7789_PVGAMCTRL);
+  // writedata(0xd0);
+  // writedata(0x00);
+  // writedata(0x02);
+  // writedata(0x07);
+  // writedata(0x0a);
+  // writedata(0x28);
+  // writedata(0x32);
+  // writedata(0x44);
+  // writedata(0x42);
+  // writedata(0x06);
+  // writedata(0x0e);
+  // writedata(0x12);
+  // writedata(0x14);
+  // writedata(0x17);
+
+  // writecommand(ST7789_NVGAMCTRL);
+  // writedata(0xd0);
+  // writedata(0x00);
+  // writedata(0x02);
+  // writedata(0x07);
+  // writedata(0x0a);
+  // writedata(0x28);
+  // writedata(0x31);
+  // writedata(0x54);
+  // writedata(0x47);
+  // writedata(0x0e);
+  // writedata(0x1c);
+  // writedata(0x17);
+  // writedata(0x1b);
+  // writedata(0x1e);
+
   writecommand(ST7789_INVON);
 
   writecommand(ST7789_CASET);    // Column address set
