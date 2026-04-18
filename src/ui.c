@@ -24,6 +24,393 @@ static const float BATTERY_DIVIDER_GAIN = 2.0f;
 static const float BATTERY_FILTER_ALPHA = 0.18f;
 static float battery_voltage_filtered = 0.0f;
 static bool battery_voltage_initialized = false;
+static lv_obj_t *battery_voltage_label = NULL;
+static lv_obj_t *ble_mode_title_label = NULL;
+static lv_obj_t *ble_mode_hint_label = NULL;
+static lv_obj_t *ble_pin_blocks[5] = {NULL};
+static lv_obj_t *ble_pin_number_labels[5] = {NULL};
+static lv_obj_t *ble_pin_name_labels[5] = {NULL};
+static bool ui_focus_styles_ready = false;
+static lv_style_t ui_focus_emphasis_style;
+static lv_style_t ui_input_focus_suppressed_style;
+static const lv_coord_t UI_FOCUS_ROW_TOLERANCE = 8;
+
+static void ensure_ui_focus_styles(void)
+{
+    if (ui_focus_styles_ready)
+    {
+        return;
+    }
+
+    lv_style_init(&ui_focus_emphasis_style);
+    lv_style_set_border_color(&ui_focus_emphasis_style, lv_color_hex(0xFFD700));
+    lv_style_set_border_width(&ui_focus_emphasis_style, 4);
+    lv_style_set_outline_color(&ui_focus_emphasis_style, lv_color_hex(0xFFD700));
+    lv_style_set_outline_width(&ui_focus_emphasis_style, 3);
+    lv_style_set_outline_pad(&ui_focus_emphasis_style, 2);
+    lv_style_set_shadow_color(&ui_focus_emphasis_style, lv_color_hex(0xFFD700));
+    lv_style_set_shadow_width(&ui_focus_emphasis_style, 18);
+    lv_style_set_shadow_opa(&ui_focus_emphasis_style, LV_OPA_50);
+
+    lv_style_init(&ui_input_focus_suppressed_style);
+    lv_style_set_outline_width(&ui_input_focus_suppressed_style, 0);
+    lv_style_set_shadow_width(&ui_input_focus_suppressed_style, 0);
+    lv_style_set_border_color(&ui_input_focus_suppressed_style, lv_color_hex(0x5A5A5A));
+    lv_style_set_border_width(&ui_input_focus_suppressed_style, 1);
+
+    ui_focus_styles_ready = true;
+}
+
+static void apply_ui_focus_emphasis(lv_obj_t *obj)
+{
+    if (obj == NULL)
+    {
+        return;
+    }
+
+    ensure_ui_focus_styles();
+    lv_obj_add_style(obj, &ui_focus_emphasis_style, LV_STATE_FOCUSED);
+}
+
+static void suppress_ui_input_focus(lv_obj_t *obj)
+{
+    if (obj == NULL)
+    {
+        return;
+    }
+
+    ensure_ui_focus_styles();
+    lv_obj_add_style(obj, &ui_input_focus_suppressed_style, LV_STATE_FOCUSED);
+}
+
+static bool focus_obj_precedes(lv_obj_t *candidate, lv_obj_t *reference)
+{
+    if (candidate == reference)
+    {
+        return false;
+    }
+    if (candidate == NULL)
+    {
+        return false;
+    }
+    if (reference == NULL)
+    {
+        return true;
+    }
+
+    lv_area_t candidate_area;
+    lv_area_t reference_area;
+    lv_obj_get_coords(candidate, &candidate_area);
+    lv_obj_get_coords(reference, &reference_area);
+
+    lv_coord_t delta_y = candidate_area.y1 - reference_area.y1;
+    if (delta_y > UI_FOCUS_ROW_TOLERANCE || delta_y < -UI_FOCUS_ROW_TOLERANCE)
+    {
+        return delta_y < 0;
+    }
+
+    if (candidate_area.x1 != reference_area.x1)
+    {
+        return candidate_area.x1 < reference_area.x1;
+    }
+
+    if (candidate_area.y1 != reference_area.y1)
+    {
+        return candidate_area.y1 < reference_area.y1;
+    }
+
+    if (candidate_area.x2 != reference_area.x2)
+    {
+        return candidate_area.x2 < reference_area.x2;
+    }
+
+    return candidate_area.y2 < reference_area.y2;
+}
+
+static void sort_focus_chain_by_layout(lv_obj_t **focus_chain, size_t focus_count)
+{
+    if (focus_chain == NULL || focus_count < 2)
+    {
+        return;
+    }
+
+    for (size_t index = 1; index < focus_count; ++index)
+    {
+        lv_obj_t *current = focus_chain[index];
+        size_t insert_pos = index;
+
+        while (insert_pos > 0 && focus_obj_precedes(current, focus_chain[insert_pos - 1]))
+        {
+            focus_chain[insert_pos] = focus_chain[insert_pos - 1];
+            --insert_pos;
+        }
+
+        focus_chain[insert_pos] = current;
+    }
+}
+
+static lv_obj_t *find_first_focus_obj(lv_obj_t **focus_chain, size_t focus_count)
+{
+    if (focus_chain == NULL)
+    {
+        return NULL;
+    }
+
+    for (size_t index = 0; index < focus_count; ++index)
+    {
+        if (focus_chain[index] != NULL)
+        {
+            return focus_chain[index];
+        }
+    }
+
+    return NULL;
+}
+
+static void rebuild_focus_group(lv_obj_t *initial_focus, lv_obj_t **focus_chain, size_t focus_count)
+{
+    if (group)
+    {
+        lv_group_del(group);
+        group = NULL;
+    }
+    if (indev_keypad)
+    {
+        lv_indev_set_group(indev_keypad, NULL);
+    }
+
+    group = lv_group_create();
+    if (indev_keypad)
+    {
+        lv_indev_set_group(indev_keypad, group);
+    }
+
+    lv_obj_t *active_screen = lv_scr_act();
+    if (active_screen != NULL && lv_obj_is_valid(active_screen))
+    {
+        lv_obj_update_layout(active_screen);
+    }
+
+    sort_focus_chain_by_layout(focus_chain, focus_count);
+    lv_obj_t *fallback_focus = find_first_focus_obj(focus_chain, focus_count);
+
+    for (size_t index = 0; index < focus_count; ++index)
+    {
+        if (focus_chain[index] == NULL)
+        {
+            continue;
+        }
+        lv_obj_add_flag(focus_chain[index], LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+        lv_group_add_obj(group, focus_chain[index]);
+    }
+
+    lv_group_set_wrap(group, true);
+    if (initial_focus && lv_obj_is_valid(initial_focus))
+    {
+        lv_group_focus_obj(initial_focus);
+    }
+    else if (fallback_focus && lv_obj_is_valid(fallback_focus))
+    {
+        lv_group_focus_obj(fallback_focus);
+    }
+}
+
+static const char *log_channel_to_text(app_log_channel_t channel)
+{
+    switch (channel)
+    {
+    case APP_LOG_CHANNEL_UART0:
+        return "UART0";
+    case APP_LOG_CHANNEL_USB:
+        return "USB";
+    case APP_LOG_CHANNEL_NONE:
+        return "NONE";
+    default:
+        return "UNKNOWN";
+    }
+}
+
+static const char *log_level_to_text(app_log_level_t level)
+{
+    switch (level)
+    {
+    case APP_LOG_LEVEL_ERROR:
+        return "ERROR";
+    case APP_LOG_LEVEL_WARN:
+        return "WARN";
+    case APP_LOG_LEVEL_INFO:
+        return "INFO";
+    case APP_LOG_LEVEL_DEBUG:
+        return "DEBUG";
+    default:
+        return "UNKNOWN";
+    }
+}
+
+static void build_device_info_snapshot(char *buffer, size_t buffer_size)
+{
+    if (buffer == NULL || buffer_size == 0)
+    {
+        return;
+    }
+
+    snprintf(buffer,
+             buffer_size,
+             "板卡: ESP32-S3 DevKitC-1\n"
+             "编译时间: %s %s\n"
+             "BLE 广播名: Exlink\n"
+             "串口波特率: %ld\n"
+             "日志输出: %s / %s / %s\n"
+             "BLE+USB 联动: %s\n"
+             "电源预设(raw): 11V=%d  5V=%d  3V3=%d\n"
+             "默认上电预设(raw): %d\n"
+             "PWM: %d Hz / %d%%\n"
+             "舵机角度: %d deg\n"
+             "蜂鸣器音量: %.1f%%\n"
+             "\n"
+             "说明:\n"
+             "- 启动阶段日志固定先走 UART0\n"
+             "- UI 完成后恢复为当前日志配置\n"
+             "- 桥接页打开时日志会临时静音\n"
+             "- 长按或右滑可返回主菜单",
+             __DATE__,
+             __TIME__,
+             currentBaudRate,
+             get_app_log_enabled() ? "ON" : "OFF",
+             log_channel_to_text(get_app_log_channel()),
+             log_level_to_text(get_app_log_level()),
+             get_ble_usb_passthrough_enabled() ? "ON" : "OFF",
+             power_preset_11v,
+             power_preset_5v,
+             power_preset_3v3,
+             power_boot_preset,
+             pwm_Freq,
+             pwm_Duty,
+             servo_angle,
+             buzzer_volume_percent);
+}
+
+static void ble_set_pin_block(uint8_t index, bool visible, lv_color_t color, const char *number, const char *name)
+{
+    if (index >= 5 || ble_pin_blocks[index] == NULL)
+    {
+        return;
+    }
+
+    if (visible)
+    {
+        lv_obj_clear_flag(ble_pin_blocks[index], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_bg_color(ble_pin_blocks[index], color, LV_PART_MAIN);
+        lv_label_set_text(ble_pin_number_labels[index], number);
+        lv_label_set_text(ble_pin_name_labels[index], name);
+    }
+    else
+    {
+        lv_obj_add_flag(ble_pin_blocks[index], LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void update_ble_mode_ui_from_selection(lv_obj_t *dropdown)
+{
+    if (dropdown == NULL || !lv_obj_is_valid(dropdown))
+    {
+        return;
+    }
+
+    char selected[32];
+    lv_dropdown_get_selected_str(dropdown, selected, sizeof(selected));
+
+    bool is_i2c_bridge = strcmp(selected, "I2C Bridge") == 0;
+    bool is_i2c_listen = strcmp(selected, "I2C Listen") == 0;
+    bool is_spi = strcmp(selected, "SPI") == 0;
+    bool is_uart = !is_i2c_bridge && !is_i2c_listen && !is_spi;
+
+    if (ble_mode_title_label && lv_obj_is_valid(ble_mode_title_label))
+    {
+        if (is_spi)
+        {
+            lv_label_set_text(ble_mode_title_label, LV_SYMBOL_BLUETOOTH "BLE SPI");
+        }
+        else if (is_i2c_bridge)
+        {
+            lv_label_set_text(ble_mode_title_label, LV_SYMBOL_BLUETOOTH "BLE I2C");
+        }
+        else if (is_i2c_listen)
+        {
+            lv_label_set_text(ble_mode_title_label, LV_SYMBOL_BLUETOOTH "BLE LISTEN");
+        }
+        else
+        {
+            lv_label_set_text(ble_mode_title_label, LV_SYMBOL_BLUETOOTH "BLE");
+        }
+    }
+
+    if (wireless_uart_extarea && lv_obj_is_valid(wireless_uart_extarea))
+    {
+        if (is_spi)
+        {
+            lv_textarea_set_placeholder_text(wireless_uart_extarea, "x 0x9f");
+        }
+        else if (is_i2c_bridge)
+        {
+            lv_textarea_set_placeholder_text(wireless_uart_extarea, "A dev_addr / SCAN / W dev_addr data... / R reg [len] / T dev_addr read_len ... / RAW ...");
+        }
+        else if (is_i2c_listen)
+        {
+            lv_textarea_set_placeholder_text(wireless_uart_extarea, "Passive I2C listen mode. Incoming bus traffic will appear here.");
+        }
+        else
+        {
+            lv_textarea_set_placeholder_text(wireless_uart_extarea, "Use '\\n' as the end of the usart information");
+        }
+    }
+
+    if (ble_mode_hint_label && lv_obj_is_valid(ble_mode_hint_label))
+    {
+        if (is_spi)
+        {
+            lv_obj_add_flag(ble_mode_hint_label, LV_OBJ_FLAG_HIDDEN);
+        }
+        else if (is_i2c_bridge || is_i2c_listen || is_uart)
+        {
+            lv_obj_clear_flag(ble_mode_hint_label, LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(ble_mode_hint_label, "#FFD700 ROW1#");
+        }
+    }
+
+    ble_set_pin_block(0, true, lv_color_hex(0x696969), "1", "GND");
+
+    if (is_spi)
+    {
+        ble_set_pin_block(1, true, lv_color_hex(0x0000FF), "7", "CLK");
+        ble_set_pin_block(2, true, lv_color_hex(0x1E90FF), "8", "CS");
+        ble_set_pin_block(3, true, lv_color_hex(0xFF8C00), "12", "MISO");
+        ble_set_pin_block(4, true, lv_color_hex(0xFF8C00), "13", "MOSI");
+        return;
+    }
+
+    if (is_i2c_bridge || is_i2c_listen)
+    {
+        ble_set_pin_block(1, true, lv_color_hex(0x1E90FF), "7", "SCL");
+        ble_set_pin_block(2, true, lv_color_hex(0x1E90FF), "8", "SDA");
+        ble_set_pin_block(3, false, lv_color_hex(0x000000), "", "");
+        ble_set_pin_block(4, false, lv_color_hex(0x000000), "", "");
+        return;
+    }
+
+    ble_set_pin_block(1, true, lv_color_hex(0xFFA500), "12", "RX");
+    ble_set_pin_block(2, true, lv_color_hex(0xFFA500), "13", "TX");
+    ble_set_pin_block(3, false, lv_color_hex(0x000000), "", "");
+    ble_set_pin_block(4, false, lv_color_hex(0x000000), "", "");
+}
+
+static void ble_mode_dropdown_event_cb(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED)
+    {
+        update_ble_mode_ui_from_selection(lv_event_get_target(e));
+    }
+}
 
 static float read_battery_voltage(void)
 {
@@ -760,28 +1147,23 @@ void ui_Screen1_screen_init(void) // 创建主界面
     lv_obj_set_style_text_font(bat_label, &lv_font_montserrat_26, 0);
     update_battery_indicator();
 
-    if (group)
-    {
-        lv_group_del(group);
-        group = NULL;
-    }
-    group = lv_group_create();
-    lv_indev_set_group(indev_keypad, group);
-    lv_group_add_obj(group, btn1);
-    lv_group_add_obj(group, btn2);
-    lv_group_add_obj(group, btn3);
-    lv_group_add_obj(group, btn4);
-    lv_group_add_obj(group, btn5);
-    lv_group_add_obj(group, btn6);
-    lv_group_add_obj(group, btn7);
-    lv_group_add_obj(group, btn8);
-    lv_group_add_obj(group, btn9);
-    lv_group_add_obj(group, btn10);
-    lv_group_add_obj(group, btn11);
-    lv_group_add_obj(group, btn12);
-    lv_group_add_obj(group, btn13);
-    lv_group_add_obj(group, btn14);
-    lv_group_set_wrap(group, true);
+    lv_obj_t *menu_focus_chain[] = {
+        btn1,
+        btn2,
+        btn3,
+        btn4,
+        btn5,
+        btn6,
+        btn7,
+        btn8,
+        btn9,
+        btn10,
+        btn11,
+        btn12,
+        btn13,
+        btn14,
+    };
+    rebuild_focus_group(NULL, menu_focus_chain, sizeof(menu_focus_chain) / sizeof(menu_focus_chain[0]));
     restore_menu_selection();
 }
 
@@ -1366,14 +1748,15 @@ void power_init(void)
     lv_label_set_text(V3_label, "3V3");
     lv_obj_set_style_text_font(V3_label, &lv_font_montserrat_18, 0);
 
-    group = lv_group_create();
-    lv_indev_set_group(indev_keypad, group);
-    lv_group_add_obj(group, poweron);
-    lv_group_add_obj(group, VUP);
-    lv_group_add_obj(group, VDOWN);
-    lv_group_add_obj(group, V11);
-    lv_group_add_obj(group, V5);
-    lv_group_add_obj(group, V3);
+    lv_obj_t *power_focus_chain[] = {
+        poweron,
+        VUP,
+        VDOWN,
+        V11,
+        V5,
+        V3,
+    };
+    rebuild_focus_group(V11, power_focus_chain, sizeof(power_focus_chain) / sizeof(power_focus_chain[0]));
 
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
@@ -1708,12 +2091,15 @@ void servo_init(void)
     lv_obj_add_flag(servo_keyboard, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(servo_keyboard, clear_keyboard_event_handler, LV_EVENT_VALUE_CHANGED, NULL);
 
-    if (group)
-    {
-        lv_group_del(group);
-        group = NULL;
-    }
-    lv_indev_set_group(indev_keypad, NULL);
+    lv_obj_t *servo_focus_chain[] = {
+        minus_btn,
+        plus_btn,
+        servo_slider,
+        preset0_btn,
+        preset_center_btn,
+        preset180_btn,
+    };
+    rebuild_focus_group(servo_slider, servo_focus_chain, sizeof(servo_focus_chain) / sizeof(servo_focus_chain[0]));
 
     {
         char angle_str[8];
@@ -2595,6 +2981,18 @@ void settings_init(void)
     lv_keyboard_set_mode(power_keyboard, LV_KEYBOARD_MODE_NUMBER);
     lv_obj_add_flag(power_keyboard, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(power_keyboard, clear_keyboard_event_handler, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_t *settings_focus_chain[] = {
+        buzzer_apply,
+        preset3_btn,
+        preset5_btn,
+        preset11_btn,
+        default_btn,
+        ble_usb_switch,
+        log_enable_switch,
+        log_channel_list,
+        log_level_list,
+    };
+    rebuild_focus_group(buzzer_apply, settings_focus_chain, sizeof(settings_focus_chain) / sizeof(settings_focus_chain[0]));
 }
 
 void readme_init(void)
@@ -2604,10 +3002,6 @@ void readme_init(void)
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
     lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
 
-    lv_obj_t *img1 = lv_img_create(lv_scr_act());
-    lv_img_set_src(img1, &kobe_png);
-    lv_obj_set_size(img1, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(img1, LV_ALIGN_OUT_RIGHT_MID, 0, 0);
 }
 
 void ui_init(void)
