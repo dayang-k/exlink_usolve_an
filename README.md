@@ -1,4 +1,4 @@
-# Exlink Usolve Firmware
+# Exlink 
 
 基于 `ESP32-S3`、`Arduino`、`LVGL` 和 `PlatformIO` 的多功能调试终端固件。当前版本已经把电源控制、PWM、舵机、UART、BLE、I2C、SPI、电压/电流监测、示波显示、频率计、设置页和 2048 小游戏整合到一套触屏 UI 里。
 
@@ -6,6 +6,8 @@
 
 - 原始项目 / 原作者参考页面：
   [OSHWHub - gai-jin-xin Exlink 多功能调试器分离叠板](https://oshwhub.com/expert/gai-jin-xin-exlink-duo-gong-neng-diao-shi-qi-fen-li-die-ban)
+- 原项目开源仓库：
+  [GitHub - physicsexpert/Exlink_Tool](https://github.com/physicsexpert/Exlink_Tool)
 - 本项目硬件链接：
   [OSHWHub - usolve/exlink_0603](https://oshwhub.com/usolve/exlink_0603)
 
@@ -23,8 +25,7 @@
 - `BLE`：蓝牙串口页，支持 `UART / I2C Bridge / I2C Listen / SPI` 多种后端。
 - `Frequency Counter`：读取输入频率并以 `Hz` 显示。
 - `2048`：触屏滑动或按钮控制的 2048 小游戏。
-- `Settings`：保存电源预设、默认上电档位、PWM、舵机、蜂鸣器、串口波特率等参数。
-- `Device INFO`：当前为静态占位页，用于后续扩展。
+- `Settings`：集中管理电源预设、蜂鸣器、日志输出和 `BLE+USB` 联动等持久化配置。
 
 ## 硬件与软件
 
@@ -73,9 +74,9 @@ platformio device monitor -b 115200
 
 说明：
 
-- 启动早期日志优先输出到 `UART0`。
-- `ui_init()` 完成后，运行期调试日志会切到 `USBSerial`。
-- 进入 `UART HELPER`、`BLE`、`SPI` 等桥接页面时，会按当前模式关闭或切换调试输出，避免污染业务数据。
+- 启动早期日志固定优先输出到 `UART0`。
+- `ui_init()` 完成后，运行期日志会恢复为设置页保存的通道与级别，默认是 `USBSerial + INFO`。
+- 进入 `UART HELPER`、`I2C`、`SPI`、`BLE` 等桥接页面时，日志会临时静音；退出页面后自动恢复。
 
 ## 交互方式
 
@@ -118,6 +119,8 @@ platformio device monitor -b 115200
 - 舵机角度
 - 蜂鸣器音量百分比
 - 当前串口波特率
+- 日志开关、输出通道和日志级别
+- `BLE+USB` 联动开关
 
 这些值会在重新上电后自动恢复。
 
@@ -144,5 +147,4 @@ platformio device monitor -b 115200
 ## 备注
 
 - `BLE` 广播名称当前为 `Exlink`。
-- `Device INFO` 页面目前还是占位内容，后续可以扩展为真实版本信息、校准值或设备状态页。
 - 如果使用第三方串口工具，请关闭 `DTR` 和 `RTS`，避免误触发下载模式。

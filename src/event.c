@@ -7,6 +7,8 @@ extern int mcp4107_target_value;
 static int32_t touch_start_x;
 static int32_t touch_start_y;
 static uint32_t last_back_navigation_time = 0;
+static bool back_navigation_pending = false;
+static bool main_menu_reset_pending = false;
 
 int i = 0;
 static bool servo_control_syncing = false;
@@ -142,6 +144,54 @@ static bool can_process_back_navigation(void)
     return true;
 }
 
+static void back_navigation_async_cb(void *user_data)
+{
+    LV_UNUSED(user_data);
+    back_navigation_pending = false;
+    ui_Screen1_screen_init();
+}
+
+static void finish_back_navigation(void)
+{
+    sync_persistent_inputs_from_ui();
+    save_persistent_settings();
+
+    if (!back_navigation_pending)
+    {
+        back_navigation_pending = true;
+        lv_async_call(back_navigation_async_cb, NULL);
+    }
+}
+
+static void main_menu_reset_async_cb(void *user_data)
+{
+    LV_UNUSED(user_data);
+    main_menu_reset_pending = false;
+
+    if (panel == NULL || slider == NULL || btn1 == NULL)
+    {
+        return;
+    }
+    if (!lv_obj_is_valid(panel) || !lv_obj_is_valid(slider) || !lv_obj_is_valid(btn1))
+    {
+        return;
+    }
+
+    menu_selected_index = 1;
+    menu_saved_scroll_y = 0;
+
+    menu_slider_syncing = true;
+    lv_slider_set_value(slider, lv_slider_get_max_value(slider), LV_ANIM_OFF);
+    menu_slider_syncing = false;
+
+    lv_obj_update_layout(panel);
+    if (group != NULL)
+    {
+        lv_group_focus_obj(btn1);
+    }
+    lv_obj_scroll_to_y(panel, 0, LV_ANIM_OFF);
+}
+
 void anim_cb1(void *obj, int32_t v)
 {
     // 更新文本对象的位置
@@ -165,6 +215,7 @@ void btn1_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open pinmap\r\n");
         capture_menu_state_before_navigation(1);
         if (slider_update_timer)
         {
@@ -180,6 +231,7 @@ void btn2_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open power\r\n");
         capture_menu_state_before_navigation(2);
         lv_obj_clean(lv_scr_act());
         if (slider_update_timer)
@@ -201,6 +253,7 @@ void btn3_event_cb(lv_event_t *e)
     }
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open pwm\r\n");
         capture_menu_state_before_navigation(3);
         pwm_init();
     }
@@ -216,6 +269,7 @@ void btn4_event_cb(lv_event_t *e)
     }
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open servo\r\n");
         capture_menu_state_before_navigation(4);
         servo_init();
     }
@@ -226,6 +280,7 @@ void btn5_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open uart helper\r\n");
         capture_menu_state_before_navigation(5);
         if (slider_update_timer)
         {
@@ -241,6 +296,7 @@ void btn6_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open i2c\r\n");
         capture_menu_state_before_navigation(6);
         if (slider_update_timer)
         {
@@ -256,6 +312,7 @@ void btn7_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open spi\r\n");
         capture_menu_state_before_navigation(7);
         if (slider_update_timer)
         {
@@ -271,6 +328,7 @@ void btn8_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open voltmeter\r\n");
         capture_menu_state_before_navigation(8);
         if (slider_update_timer)
         {
@@ -286,6 +344,7 @@ void btn9_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open dso\r\n");
         capture_menu_state_before_navigation(9);
         if (slider_update_timer)
         {
@@ -301,6 +360,7 @@ void btn10_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open wireless uart\r\n");
         capture_menu_state_before_navigation(10);
         if (slider_update_timer)
         {
@@ -316,6 +376,7 @@ void btn11_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open frequency counter\r\n");
         capture_menu_state_before_navigation(11);
         if (slider_update_timer)
         {
@@ -331,6 +392,7 @@ void btn12_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open game2048\r\n");
         capture_menu_state_before_navigation(12);
         if (slider_update_timer)
         {
@@ -346,6 +408,7 @@ void btn13_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open settings\r\n");
         capture_menu_state_before_navigation(13);
         if (slider_update_timer)
         {
@@ -361,6 +424,7 @@ void btn14_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
+        APP_LOGD("nav", "open readme\r\n");
         capture_menu_state_before_navigation(14);
         if (slider_update_timer)
         {
@@ -382,11 +446,13 @@ void poweronbtn_event_cb(lv_event_t *e)
         {
             digitalWrite(1, HIGH);
             lv_obj_set_style_text_color(poweron_label, lv_color_hex(0x00FF7F), 0);
+            APP_LOGI("power", "power output enabled\r\n");
         }
         else
         {
             digitalWrite(1, LOW);
             lv_obj_set_style_text_color(poweron_label, lv_color_hex(0xFF0000), 0);
+            APP_LOGI("power", "power output disabled\r\n");
         }
     }
 }
@@ -404,11 +470,13 @@ void pwm_btn_event_cb(lv_event_t *e)
         {
             pwm_flag = 1;
             lv_obj_set_style_bg_color(pwm_btn, lv_color_hex(0x00FF7F), 0);
+            APP_LOGI("pwm", "pwm enabled freq=%d duty=%d\r\n", pwm_Freq, pwm_Duty);
         }
         else
         {
             pwm_flag = 0;
             lv_obj_set_style_bg_color(pwm_btn, lv_color_hex(0xFF0000), 0);
+            APP_LOGI("pwm", "pwm disabled\r\n");
         }
         save_persistent_settings();
     }
@@ -424,11 +492,13 @@ void i2conbtn_event_cb(lv_event_t *e)
         {
             i2cscan_flag = 1;
             lv_obj_set_style_bg_color(i2con, lv_color_hex(0x00FF7F), 0);
+            APP_LOGI("i2c", "i2c page enabled\r\n");
         }
         else
         {
             i2cscan_flag = 0;
             lv_obj_set_style_bg_color(i2con, lv_color_hex(0xFF0000), 0);
+            APP_LOGI("i2c", "i2c page disabled\r\n");
         }
     }
 }
@@ -443,11 +513,13 @@ void uart_btn_event_cb(lv_event_t *e)
         {
             uart_helper_flag = 1;
             lv_obj_set_style_bg_color(uart_btn, lv_color_hex(0x00FF7F), 0);
+            APP_LOGI("uart", "uart helper enabled\r\n");
         }
         else
         {
             uart_helper_flag = 0;
             lv_obj_set_style_bg_color(uart_btn, lv_color_hex(0xFF0000), 0);
+            APP_LOGI("uart", "uart helper disabled\r\n");
         }
     }
 }
@@ -457,16 +529,17 @@ void wireless_uart_btn_event_cb(lv_event_t *e)
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED)
     {
-        i++;
-        if (i % 2 == 1)
+        if (BluetoothSerial_flag == 0)
         {
             BluetoothSerial_flag = 1;
             lv_obj_set_style_bg_color(wireless_uart_btn, lv_color_hex(0x00FF7F), 0);
+            APP_LOGI("ble", "wireless page enabled\r\n");
         }
         else
         {
             BluetoothSerial_flag = 0;
             lv_obj_set_style_bg_color(wireless_uart_btn, lv_color_hex(0xFF0000), 0);
+            APP_LOGI("ble", "wireless page disabled\r\n");
         }
     }
 }
@@ -499,6 +572,7 @@ void V11btn_event_cb(lv_event_t *e)
     {
         mcp4107_target_value = power_preset_11v;
         mcp4107_flag = 1;
+        APP_LOGI("power", "apply 11V preset raw=%d\r\n", power_preset_11v);
     }
 }
 
@@ -510,6 +584,7 @@ void V5btn_event_cb(lv_event_t *e)
     {
         mcp4107_target_value = power_preset_5v;
         mcp4107_flag = 1;
+        APP_LOGI("power", "apply 5V preset raw=%d\r\n", power_preset_5v);
     }
 }
 
@@ -521,6 +596,7 @@ void V3btn_event_cb(lv_event_t *e)
     {
         mcp4107_target_value = power_preset_3v3;
         mcp4107_flag = 1;
+        APP_LOGI("power", "apply 3V3 preset raw=%d\r\n", power_preset_3v3);
     }
 }
 
@@ -533,11 +609,13 @@ void spiconbtn_event_cb(lv_event_t *e)
         {
             spi_bridge_flag = 1;
             lv_obj_set_style_bg_color(spicon, lv_color_hex(0x00FF7F), 0);
+            APP_LOGI("spi", "spi page enabled\r\n");
         }
         else
         {
             spi_bridge_flag = 0;
             lv_obj_set_style_bg_color(spicon, lv_color_hex(0xFF0000), 0);
+            APP_LOGI("spi", "spi page disabled\r\n");
         }
     }
 }
@@ -558,6 +636,7 @@ void save_11v_preset_event_cb(lv_event_t *e)
         {
             mcp4107_target_value = power_preset_11v;
         }
+        APP_LOGI("settings", "saved 11V preset=%d\r\n", power_preset_11v);
         save_persistent_settings();
     }
 }
@@ -578,6 +657,7 @@ void save_5v_preset_event_cb(lv_event_t *e)
         {
             mcp4107_target_value = power_preset_5v;
         }
+        APP_LOGI("settings", "saved 5V preset=%d\r\n", power_preset_5v);
         save_persistent_settings();
     }
 }
@@ -598,6 +678,7 @@ void save_3v3_preset_event_cb(lv_event_t *e)
         {
             mcp4107_target_value = power_preset_3v3;
         }
+        APP_LOGI("settings", "saved 3V3 preset=%d\r\n", power_preset_3v3);
         save_persistent_settings();
     }
 }
@@ -612,6 +693,7 @@ void save_default_preset_event_cb(lv_event_t *e)
         char value_str[8];
         snprintf(value_str, sizeof(value_str), "%d", power_boot_preset);
         lv_textarea_set_text(power_value_default, value_str);
+        APP_LOGI("settings", "saved default power preset=%d\r\n", power_boot_preset);
         save_persistent_settings();
     }
 }
@@ -622,6 +704,7 @@ void buzzer_apply_event_cb(lv_event_t *e)
     if (event_code == LV_EVENT_CLICKED)
     {
         buzzer_volume_percent = read_textarea_float(buzzer_volume, buzzer_volume_percent, 0.0f, 100.0f);
+        APP_LOGI("settings", "saved buzzer volume=%.1f\r\n", buzzer_volume_percent);
         save_persistent_settings();
     }
 }
@@ -635,6 +718,98 @@ void settings_open_event_cb(lv_event_t *e)
     }
 }
 
+void log_enabled_event_cb(lv_event_t *e)
+{
+    if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED)
+    {
+        return;
+    }
+
+    lv_obj_t *target = lv_event_get_target(e);
+    bool enabled = lv_obj_has_state(target, LV_STATE_CHECKED);
+    set_app_log_enabled(enabled);
+    APP_LOGI("log", "enabled=%s\r\n", enabled ? "true" : "false");
+    save_persistent_settings();
+}
+
+void log_channel_event_cb(lv_event_t *e)
+{
+    if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED)
+    {
+        return;
+    }
+
+    lv_obj_t *target = lv_event_get_target(e);
+    uint16_t index = lv_dropdown_get_selected(target);
+    app_log_channel_t channel = APP_LOG_CHANNEL_USB;
+    switch (index)
+    {
+    case 0:
+        channel = APP_LOG_CHANNEL_UART0;
+        break;
+    case 1:
+        channel = APP_LOG_CHANNEL_USB;
+        break;
+    case 2:
+        channel = APP_LOG_CHANNEL_NONE;
+        break;
+    default:
+        channel = APP_LOG_CHANNEL_USB;
+        break;
+    }
+
+    set_app_log_channel(channel);
+    APP_LOGI("log", "channel=%d\r\n", (int)channel);
+    save_persistent_settings();
+}
+
+void log_level_event_cb(lv_event_t *e)
+{
+    if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED)
+    {
+        return;
+    }
+
+    lv_obj_t *target = lv_event_get_target(e);
+    uint16_t index = lv_dropdown_get_selected(target);
+    app_log_level_t level = APP_LOG_LEVEL_INFO;
+    switch (index)
+    {
+    case 0:
+        level = APP_LOG_LEVEL_ERROR;
+        break;
+    case 1:
+        level = APP_LOG_LEVEL_WARN;
+        break;
+    case 2:
+        level = APP_LOG_LEVEL_INFO;
+        break;
+    case 3:
+        level = APP_LOG_LEVEL_DEBUG;
+        break;
+    default:
+        level = APP_LOG_LEVEL_INFO;
+        break;
+    }
+
+    set_app_log_level(level);
+    APP_LOGI("log", "level=%d\r\n", (int)level);
+    save_persistent_settings();
+}
+
+void ble_usb_passthrough_event_cb(lv_event_t *e)
+{
+    if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED)
+    {
+        return;
+    }
+
+    lv_obj_t *target = lv_event_get_target(e);
+    bool enabled = lv_obj_has_state(target, LV_STATE_CHECKED);
+    set_ble_usb_passthrough_enabled(enabled);
+    APP_LOGI("settings", "ble+usb passthrough=%s\r\n", enabled ? "true" : "false");
+    save_persistent_settings();
+}
 void keyboard_event_handler(lv_event_t *e)
 {
 
@@ -642,95 +817,66 @@ void keyboard_event_handler(lv_event_t *e)
     lv_obj_t *target = lv_event_get_target(e);   /* 获取触发源 */
 }
 
-void fretext_event_handler(lv_event_t *e)
+static void hide_all_soft_keyboards(void)
 {
-
-    // 显示键盘
-    lv_obj_clear_flag(fre_keyboard, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(duty_keyboard, LV_OBJ_FLAG_HIDDEN);
-    if (buzzer_keyboard)
-    {
-        lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (power_keyboard)
-    {
-        lv_obj_add_flag(power_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (servo_keyboard)
-    {
-        lv_obj_add_flag(servo_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-}
-
-void dutytext_event_handler(lv_event_t *e)
-{
-
-    // 显示键盘
-    lv_obj_clear_flag(duty_keyboard, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(fre_keyboard, LV_OBJ_FLAG_HIDDEN);
-    if (buzzer_keyboard)
-    {
-        lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (power_keyboard)
-    {
-        lv_obj_add_flag(power_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (servo_keyboard)
-    {
-        lv_obj_add_flag(servo_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-}
-
-void buzzertext_event_handler(lv_event_t *e)
-{
-    if (buzzer_keyboard)
-    {
-        lv_keyboard_set_textarea(buzzer_keyboard, buzzer_volume);
-        lv_obj_clear_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
     if (fre_keyboard)
     {
+        lv_keyboard_set_textarea(fre_keyboard, NULL);
         lv_obj_add_flag(fre_keyboard, LV_OBJ_FLAG_HIDDEN);
     }
     if (duty_keyboard)
     {
+        lv_keyboard_set_textarea(duty_keyboard, NULL);
         lv_obj_add_flag(duty_keyboard, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (buzzer_keyboard)
+    {
+        lv_keyboard_set_textarea(buzzer_keyboard, NULL);
+        lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
     }
     if (power_keyboard)
     {
+        lv_keyboard_set_textarea(power_keyboard, NULL);
         lv_obj_add_flag(power_keyboard, LV_OBJ_FLAG_HIDDEN);
     }
     if (servo_keyboard)
     {
+        lv_keyboard_set_textarea(servo_keyboard, NULL);
         lv_obj_add_flag(servo_keyboard, LV_OBJ_FLAG_HIDDEN);
     }
+}
+
+static void show_keyboard_for_textarea(lv_obj_t *keyboard, lv_obj_t *textarea)
+{
+    if (keyboard == NULL || textarea == NULL)
+    {
+        return;
+    }
+
+    hide_all_soft_keyboards();
+    lv_keyboard_set_textarea(keyboard, textarea);
+    lv_obj_clear_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
+}
+
+void fretext_event_handler(lv_event_t *e)
+{
+    show_keyboard_for_textarea(fre_keyboard, fre);
+}
+
+void dutytext_event_handler(lv_event_t *e)
+{
+    show_keyboard_for_textarea(duty_keyboard, duty);
+}
+
+void buzzertext_event_handler(lv_event_t *e)
+{
+    show_keyboard_for_textarea(buzzer_keyboard, buzzer_volume);
 }
 
 void power_value_text_event_handler(lv_event_t *e)
 {
     lv_obj_t *target = lv_event_get_target(e);
-    if (power_keyboard)
-    {
-        lv_keyboard_set_textarea(power_keyboard, target);
-        lv_obj_clear_flag(power_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (fre_keyboard)
-    {
-        lv_obj_add_flag(fre_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (duty_keyboard)
-    {
-        lv_obj_add_flag(duty_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (buzzer_keyboard)
-    {
-        lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (servo_keyboard)
-    {
-        lv_obj_add_flag(servo_keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
+    show_keyboard_for_textarea(power_keyboard, target);
 }
 
 void servo_angle_event_cb(lv_event_t *e)
@@ -739,27 +885,7 @@ void servo_angle_event_cb(lv_event_t *e)
 
     if (code == LV_EVENT_CLICKED)
     {
-        if (servo_keyboard)
-        {
-            lv_keyboard_set_textarea(servo_keyboard, servo_angle_text);
-            lv_obj_clear_flag(servo_keyboard, LV_OBJ_FLAG_HIDDEN);
-        }
-        if (fre_keyboard)
-        {
-            lv_obj_add_flag(fre_keyboard, LV_OBJ_FLAG_HIDDEN);
-        }
-        if (duty_keyboard)
-        {
-            lv_obj_add_flag(duty_keyboard, LV_OBJ_FLAG_HIDDEN);
-        }
-        if (buzzer_keyboard)
-        {
-            lv_obj_add_flag(buzzer_keyboard, LV_OBJ_FLAG_HIDDEN);
-        }
-        if (power_keyboard)
-        {
-            lv_obj_add_flag(power_keyboard, LV_OBJ_FLAG_HIDDEN);
-        }
+        show_keyboard_for_textarea(servo_keyboard, servo_angle_text);
         return;
     }
 
@@ -932,6 +1058,19 @@ void slider_event_cb(lv_event_t *e)
     }
 }
 
+void main_menu_longpress_event_handler(lv_event_t *e)
+{
+    LV_UNUSED(e);
+
+    if (main_menu_reset_pending)
+    {
+        return;
+    }
+
+    main_menu_reset_pending = true;
+    lv_async_call(main_menu_reset_async_cb, NULL);
+}
+
 void event_handler_back(lv_event_t *e)
 {
     lv_event_code_t code = lv_event_get_code(e);
@@ -1017,9 +1156,7 @@ void event_handler_back(lv_event_t *e)
                     lv_timer_del(FRE_label_update_timer); // 删除定时器1
                     FRE_label_update_timer = NULL;        // 清空指针以避免悬空指针
                 }
-                sync_persistent_inputs_from_ui();
-                save_persistent_settings();
-                ui_Screen1_screen_init();
+                finish_back_navigation();
             }
         }
     }
@@ -1093,7 +1230,5 @@ void longpress_event_handler_back(lv_event_t *e)
         lv_timer_del(FRE_label_update_timer); // 删除定时器1
         FRE_label_update_timer = NULL;        // 清空指针以避免悬空指针
     }
-    sync_persistent_inputs_from_ui();
-    save_persistent_settings();
-    ui_Screen1_screen_init();
+    finish_back_navigation();
 }

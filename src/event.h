@@ -70,9 +70,14 @@ void save_3v3_preset_event_cb(lv_event_t *e);
 void save_default_preset_event_cb(lv_event_t *e);
 void buzzer_apply_event_cb(lv_event_t *e);
 void settings_open_event_cb(lv_event_t *e);
+void log_enabled_event_cb(lv_event_t *e);
+void log_channel_event_cb(lv_event_t *e);
+void log_level_event_cb(lv_event_t *e);
+void ble_usb_passthrough_event_cb(lv_event_t *e);
 void uart_btn_event_cb(lv_event_t *e);
 void event_handler_back(lv_event_t *e);
 void longpress_event_handler_back(lv_event_t *e);
+void main_menu_longpress_event_handler(lv_event_t *e);
 
 void keyboard_event_handler(lv_event_t *e);
 void fretext_event_handler(lv_event_t *e);

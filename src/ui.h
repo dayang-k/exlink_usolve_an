@@ -7,6 +7,7 @@ extern "C"
 #endif
 
 #if defined __has_include
+#include "app_log.h"
 #if __has_include("lvgl.h")
 #include "lvgl.h"
 #elif __has_include("lvgl/lvgl.h")
@@ -140,7 +141,6 @@ extern "C"
     LV_IMG_DECLARE(readme_png);
     LV_IMG_DECLARE(pwmint_png);
     LV_IMG_DECLARE(FREcounter_png);
-    LV_IMG_DECLARE(kobe_png);
     LV_IMG_DECLARE(settings_png);
     LV_IMG_DECLARE(servo_png);
 
@@ -165,6 +165,14 @@ extern "C"
     void game2048_init(void);
     void save_persistent_settings(void);
     void load_persistent_settings(void);
+    bool get_app_log_enabled(void);
+    void set_app_log_enabled(bool enabled);
+    app_log_channel_t get_app_log_channel(void);
+    void set_app_log_channel(app_log_channel_t channel);
+    app_log_level_t get_app_log_level(void);
+    void set_app_log_level(app_log_level_t level);
+    bool get_ble_usb_passthrough_enabled(void);
+    void set_ble_usb_passthrough_enabled(bool enabled);
 
 #ifdef __cplusplus
 } /*extern "C"*/
