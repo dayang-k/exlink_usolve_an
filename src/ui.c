@@ -168,7 +168,7 @@ static lv_obj_t *find_first_focus_obj(lv_obj_t **focus_chain, size_t focus_count
 
     return NULL;
 }
-static void rebuild_focus_group(lv_obj_t *initial_focus, lv_obj_t **focus_chain, size_t focus_count)
+static void rebuild_focus_group_internal(lv_obj_t *initial_focus, lv_obj_t **focus_chain, size_t focus_count, bool sort_by_layout)
 {
     if (group)
     {
@@ -192,7 +192,10 @@ static void rebuild_focus_group(lv_obj_t *initial_focus, lv_obj_t **focus_chain,
         lv_obj_update_layout(active_screen);
     }
 
-    sort_focus_chain_by_layout(focus_chain, focus_count);
+    if (sort_by_layout)
+    {
+        sort_focus_chain_by_layout(focus_chain, focus_count);
+    }
     lv_obj_t *fallback_focus = find_first_focus_obj(focus_chain, focus_count);
     for (size_t index = 0; index < focus_count; ++index)
     {
@@ -213,6 +216,16 @@ static void rebuild_focus_group(lv_obj_t *initial_focus, lv_obj_t **focus_chain,
     {
         lv_group_focus_obj(fallback_focus);
     }
+}
+
+static void rebuild_focus_group(lv_obj_t *initial_focus, lv_obj_t **focus_chain, size_t focus_count)
+{
+    rebuild_focus_group_internal(initial_focus, focus_chain, focus_count, true);
+}
+
+static void rebuild_focus_group_in_order(lv_obj_t *initial_focus, lv_obj_t **focus_chain, size_t focus_count)
+{
+    rebuild_focus_group_internal(initial_focus, focus_chain, focus_count, false);
 }
 
 static const char *log_channel_to_text(app_log_channel_t channel)
@@ -1175,6 +1188,7 @@ void ui_Screen1_screen_init(void) // 创建主界面
     };
     rebuild_focus_group(NULL, menu_focus_chain, sizeof(menu_focus_chain) / sizeof(menu_focus_chain[0]));
     restore_menu_selection();
+    lv_obj_add_event_cb(lv_scr_act(), main_menu_longpress_event_handler, LV_EVENT_LONG_PRESSED, NULL);
 }
 
 void pinmap_init(void)
@@ -1592,6 +1606,7 @@ void power_init(void)
 {
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
+    lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
 
     ina266_flag = 1;
@@ -1648,6 +1663,7 @@ void power_init(void)
     lv_chart_series_t *ser1 = lv_chart_add_series(volt_chart, lv_color_hex(0xFF0000), LV_CHART_AXIS_PRIMARY_Y);
     adddata_timer = lv_timer_create(add_data, 100, ser1);
     lv_chart_refresh(volt_chart);
+    lv_obj_add_event_cb(volt_chart, event_handler_back, LV_EVENT_ALL, NULL);
 
     cur_chart = lv_chart_create(lv_scr_act());
     lv_obj_set_style_bg_color(cur_chart, lv_color_hex(0x303030), LV_PART_MAIN);
@@ -1663,6 +1679,7 @@ void power_init(void)
     lv_chart_series_t *ser2 = lv_chart_add_series(cur_chart, lv_color_hex(0x00FF7F), LV_CHART_AXIS_PRIMARY_Y);
     adddata_timer2 = lv_timer_create(add_data2, 100, ser2);
     lv_chart_refresh(cur_chart);
+    lv_obj_add_event_cb(cur_chart, event_handler_back, LV_EVENT_ALL, NULL);
 
     // 设置聚焦状态的边框
     static lv_style_t focused_style;
@@ -1765,14 +1782,14 @@ void power_init(void)
     lv_obj_set_style_text_font(V3_label, &lv_font_montserrat_18, 0);
 
     lv_obj_t *power_focus_chain[] = {
-        poweron,
-        VUP,
-        VDOWN,
         V11,
         V5,
         V3,
+        VUP,
+        VDOWN,
+        poweron,
     };
-    rebuild_focus_group(V11, power_focus_chain, sizeof(power_focus_chain) / sizeof(power_focus_chain[0]));
+    rebuild_focus_group_in_order(V11, power_focus_chain, sizeof(power_focus_chain) / sizeof(power_focus_chain[0]));
 
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
@@ -1958,6 +1975,7 @@ void servo_init(void)
 
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
+    lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
 
     lv_obj_t *servo_plus_mark = lv_label_create(lv_scr_act());
@@ -2482,6 +2500,7 @@ void voltmeter_init(void)
 
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
+    lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
     ina266_flag = 1;
     digitalWrite(1, LOW);
@@ -2509,6 +2528,7 @@ void voltmeter_init(void)
     lv_chart_series_t *ser1 = lv_chart_add_series(volt_chart, lv_palette_main(LV_PALETTE_RED), LV_CHART_AXIS_PRIMARY_Y);
     adddata_timer = lv_timer_create(add_data, 100, ser1);
     lv_chart_refresh(volt_chart);
+    lv_obj_add_event_cb(volt_chart, event_handler_back, LV_EVENT_ALL, NULL);
 
     lv_obj_t *rounded_rect1 = lv_obj_create(lv_scr_act());
     lv_obj_remove_style(rounded_rect1, 0, LV_PART_SCROLLBAR);
@@ -2886,6 +2906,7 @@ void settings_init(void)
     lv_obj_clean(lv_scr_act());
     lv_obj_set_style_bg_color(lv_scr_act(), lv_color_hex(0x000000), 0);
     lv_obj_clear_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(lv_scr_act(), event_handler_back, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(lv_scr_act(), longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
 
     lv_obj_t *settings_panel = lv_obj_create(lv_scr_act());
@@ -2902,6 +2923,8 @@ void settings_init(void)
     lv_obj_set_style_bg_opa(settings_panel, LV_OPA_70, LV_PART_SCROLLBAR);
     lv_obj_set_style_width(settings_panel, 4, LV_PART_SCROLLBAR);
     lv_obj_set_style_pad_right(settings_panel, 2, LV_PART_SCROLLBAR);
+    lv_obj_add_event_cb(settings_panel, event_handler_back, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(settings_panel, longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
 
     char preset_11v_str[8];
     char preset_5v_str[8];
@@ -3362,6 +3385,8 @@ void readme_init(void)
     lv_obj_clear_flag(info_card, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(info_card, 272, 182);
     lv_obj_set_pos(info_card, 8, 54);
+    lv_obj_add_event_cb(info_card, event_handler_back, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(info_card, longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
 
     lv_obj_t *info_box = lv_textarea_create(info_card);
     lv_obj_add_style(info_box, &info_box_style, 0);
@@ -3371,6 +3396,8 @@ void readme_init(void)
     lv_obj_clear_flag(info_box, LV_OBJ_FLAG_CLICK_FOCUSABLE);
     lv_obj_set_style_text_font(info_box, &lv_font_montserrat_14, 0);
     lv_textarea_set_text(info_box, info_text);
+    lv_obj_add_event_cb(info_box, event_handler_back, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(info_box, longpress_event_handler_back, LV_EVENT_LONG_PRESSED, NULL);
 }
 
 void ui_init(void)

@@ -38,6 +38,9 @@
 #define SPI_INTERBYTE_DELAY_US 5
 #define SERVO_REPEAT_ACCEL_WINDOW_MS 1200
 #define BUZZER_FEEDBACK_DURATION_MS 100
+#define BUZZER_SUPPLY_VOLTAGE 3.3f
+#define BUZZER_RATED_VOLTAGE 3.0f
+#define BUZZER_PWM_MAX_DUTY 255.0f
 #define PCNT_UNIT PCNT_UNIT_0                                         // 使用PCNT单元0
 #define LONG_PRESS_THRESHOLD 300                                      // 定义长按时间阈值
 #define SHORT_PRESS_THRESHOLD 10                                      // 定义短按时间阈值
@@ -133,6 +136,18 @@ static bool uartHelperBridgeStatusShown = false;
 static bool i2cHelperBridgeRunning = false;
 static bool i2cHelperBridgeStatusShown = false;
 static bool bleUsbPassthroughActive = false;
+
+static float get_buzzer_safe_drive_ratio()
+{
+  return constrain(BUZZER_RATED_VOLTAGE / BUZZER_SUPPLY_VOLTAGE, 0.0f, 1.0f);
+}
+
+static uint32_t buzzer_percent_to_pwm_duty(float volume_percent)
+{
+  float clamped_percent = constrain(volume_percent, 0.0f, 100.0f);
+  float drive_ratio = (clamped_percent / 100.0f) * get_buzzer_safe_drive_ratio();
+  return (uint32_t)(drive_ratio * BUZZER_PWM_MAX_DUTY + 0.5f);
+}
 static String i2cHelperCommandBuffer;
 static bool i2cHelperRawMode = false;
 static int i2cHelperCurrentAddress = -1;
@@ -2134,7 +2149,8 @@ void buzzer_task() // 蜂鸣器任务
     return;
   }
 
-  uint32_t duty_value = (uint32_t)((volume / 100.0f) * 255.0f + 0.5f);
+  // 用户侧仍然显示 0-100%，内部映射到额定 3.0V 对应的安全驱动范围。
+  uint32_t duty_value = buzzer_percent_to_pwm_duty(volume);
   ledcWrite(1, duty_value);
   buzzer_feedback_active = true;
   buzzer_feedback_end_ms = millis() + BUZZER_FEEDBACK_DURATION_MS;
@@ -2576,36 +2592,89 @@ void DSO_task() // 简易示波器任务
   }
 }
 
+static bool is_servo_slider_key_control_target()
+{
+  if (servo_flag != 1 || group == NULL || servo_slider == NULL)
+  {
+    return false;
+  }
+
+  if (!lv_obj_is_valid(servo_slider))
+  {
+    return false;
+  }
+
+  return lv_group_get_focused(group) == servo_slider;
+}
+
+static bool is_servo_slider_key_control_active()
+{
+  return is_servo_slider_key_control_target() && lv_group_get_editing(group);
+}
+
 void keypad_read(lv_indev_drv_t *indev_drv, lv_indev_data_t *data) // 按键扫描函数（可识别长按短按）
 {
   static uint32_t last_key = 0;
-  static uint32_t push_start_time = 0; // 记录按下的时间
-  static bool push_pressed = false;    // 记录PUSH_PIN是否按下
+  static uint32_t push_start_time = 0;
+  static bool push_pressed = false;
+  static bool push_long_sent = false;
+  static bool push_intercept_slider = false;
   uint8_t key_state = 0;
-  uint32_t act_key;
+  uint32_t act_key = last_key;
 
-  // 读取按键状态
+  LV_UNUSED(indev_drv);
+
+  // 优先处理左右滚轮，再处理中键
   if (digitalRead(RIGHT_PIN) == LOW)
   {
-    key_state = 1; // 按键 1
+    key_state = 1;
   }
   else if (digitalRead(LEFT_PIN) == LOW)
   {
-    key_state = 2; // 按键 2
+    key_state = 2;
   }
   else if (digitalRead(PUSH_PIN) == LOW)
   {
     if (!push_pressed)
     {
-      push_pressed = true;        // 标记PUSH_PIN按下
-      push_start_time = millis(); // 记录按下时间
+      push_pressed = true;
+      push_start_time = millis();
+      push_long_sent = false;
+      push_intercept_slider = is_servo_slider_key_control_target();
     }
-    key_state = 3; // 按键 3
+    key_state = 3;
   }
   else
   {
-    key_state = 0;        // 没有按键按下
-    push_pressed = false; // 重置PUSH_PIN状态
+    if (push_pressed && push_intercept_slider)
+    {
+      uint32_t held_ms = millis() - push_start_time;
+      if (!push_long_sent && held_ms >= SHORT_PRESS_THRESHOLD && group != NULL)
+      {
+        lv_group_set_editing(group, !lv_group_get_editing(group));
+        buzzer_task();
+      }
+    }
+
+    key_state = 0;
+    push_pressed = false;
+    push_long_sent = false;
+    push_intercept_slider = false;
+  }
+
+  // 舵机滑条接管中键时，不再把 Enter 继续传给 LVGL
+  if (push_intercept_slider && key_state == 3)
+  {
+    if (!push_long_sent && millis() - push_start_time >= LONG_PRESS_THRESHOLD)
+    {
+      lv_event_send(lv_scr_act(), LV_EVENT_LONG_PRESSED, NULL);
+      push_long_sent = true;
+      last_key = 0;
+    }
+
+    data->state = LV_INDEV_STATE_REL;
+    data->key = last_key;
+    return;
   }
 
   if (key_state != 0)
@@ -2615,24 +2684,26 @@ void keypad_read(lv_indev_drv_t *indev_drv, lv_indev_data_t *data) // 按键扫�
     switch (key_state)
     {
     case 1:
-      act_key = LV_KEY_NEXT; // 短按 RIGHT_PIN
+      act_key = is_servo_slider_key_control_active() ? LV_KEY_RIGHT : LV_KEY_NEXT;
       last_key = act_key;
       break;
     case 2:
-      act_key = LV_KEY_PREV; // 短按 LEFT_PIN
+      act_key = is_servo_slider_key_control_active() ? LV_KEY_LEFT : LV_KEY_PREV;
       last_key = act_key;
       break;
-    case 3: // 检测PUSH_PIN的长按和短按
+    case 3:
       if (push_pressed)
       {
-        if (millis() - push_start_time >= LONG_PRESS_THRESHOLD)
+        if (!push_long_sent && millis() - push_start_time >= LONG_PRESS_THRESHOLD)
         {
           lv_event_send(lv_scr_act(), LV_EVENT_LONG_PRESSED, NULL);
-          last_key = act_key;
+          act_key = 0;
+          last_key = 0;
+          push_long_sent = true;
         }
-        if (push_pressed && (millis() - push_start_time < LONG_PRESS_THRESHOLD))
+        else if (!push_long_sent)
         {
-          act_key = LV_KEY_ENTER; // 短按处理
+          act_key = LV_KEY_ENTER;
           last_key = act_key;
         }
       }
@@ -2640,14 +2711,15 @@ void keypad_read(lv_indev_drv_t *indev_drv, lv_indev_data_t *data) // 按键扫�
     default:
       break;
     }
-    buzzer_task(); // 按下后触发蜂鸣器
+
+    buzzer_task();
   }
   else
   {
     data->state = LV_INDEV_STATE_REL;
   }
 
-  data->key = last_key; // 更新状态
+  data->key = last_key;
 }
 
 void ina266_task() // 功率监测任务
@@ -3152,102 +3224,7 @@ void servo_task()
 
 void servo_encoder_task()
 {
-  static uint8_t last_right_state = HIGH;
-  static uint8_t last_left_state = HIGH;
-  static unsigned long right_repeat_at = 0;
-  static unsigned long left_repeat_at = 0;
-  static unsigned long right_hold_started = 0;
-  static unsigned long left_hold_started = 0;
-
-  auto get_repeat_interval_ms = [](unsigned long held_ms) -> unsigned long
-  {
-    if (held_ms >= SERVO_REPEAT_ACCEL_WINDOW_MS)
-    {
-      return SERVO_REPEAT_MIN_INTERVAL_MS;
-    }
-
-    const unsigned long base_interval = SERVO_REPEAT_INTERVAL_MS;
-    const unsigned long min_interval = SERVO_REPEAT_MIN_INTERVAL_MS;
-    const unsigned long interval_delta = base_interval - min_interval;
-    return base_interval - ((interval_delta * held_ms) / SERVO_REPEAT_ACCEL_WINDOW_MS);
-  };
-
-  uint8_t right_state = digitalRead(RIGHT_PIN);
-  uint8_t left_state = digitalRead(LEFT_PIN);
-
-  if (servo_flag == 1)
-  {
-    bool changed = false;
-    unsigned long now = millis();
-    int delta = 0;
-
-    if (last_right_state == HIGH && right_state == LOW)
-    {
-      delta -= 1;
-      right_hold_started = now;
-      right_repeat_at = now + SERVO_REPEAT_INITIAL_DELAY_MS;
-    }
-    else if (right_state == LOW && right_repeat_at != 0 && now >= right_repeat_at)
-    {
-      delta -= 1;
-      right_repeat_at = now + get_repeat_interval_ms(now - right_hold_started);
-    }
-    else if (right_state == HIGH)
-    {
-      right_repeat_at = 0;
-      right_hold_started = 0;
-    }
-
-    if (last_left_state == HIGH && left_state == LOW)
-    {
-      delta += 1;
-      left_hold_started = now;
-      left_repeat_at = now + SERVO_REPEAT_INITIAL_DELAY_MS;
-    }
-    else if (left_state == LOW && left_repeat_at != 0 && now >= left_repeat_at)
-    {
-      delta += 1;
-      left_repeat_at = now + get_repeat_interval_ms(now - left_hold_started);
-    }
-    else if (left_state == HIGH)
-    {
-      left_repeat_at = 0;
-      left_hold_started = 0;
-    }
-
-    if (delta != 0)
-    {
-      servo_angle = constrain(servo_angle + delta, 0, 180);
-      changed = true;
-    }
-
-    if (changed)
-    {
-      if (servo_slider)
-      {
-        lv_slider_set_value(servo_slider, servo_angle, LV_ANIM_OFF);
-      }
-
-      if (servo_angle_text)
-      {
-        char angle_str[8];
-        snprintf(angle_str, sizeof(angle_str), "%d", servo_angle);
-        lv_textarea_set_text(servo_angle_text, angle_str);
-      }
-
-      buzzer_task();
-    }
-  }
-  else
-  {
-    right_repeat_at = 0;
-    left_repeat_at = 0;
-    right_hold_started = 0;
-    left_hold_started = 0;
-  }
-
-  last_right_state = right_state;
-  last_left_state = left_state;
+  // 舵机滚轮控制已接入 LVGL 焦点/编辑态，这里保留空实现避免旧逻辑与新交互重复生效。
 }
 
 void setup()
@@ -3276,7 +3253,10 @@ void setup()
   analogSetPinAttenuation(4, ADC_11db);
   tft.init();
   tft.setRotation(3); // 设置显示方向
-  // cst816t.begin();    // 初始化触摸屏
+  // 先不启用 CST816T 初始化。
+  // 当前工程里的 INT_N_PIN 与 I2C_SDA 同为 GPIO18，会导致触摸库把 I2C 线重新配置成普通输入，
+  // 进而拖死整个输入链。等确认触摸中断脚位后再恢复触摸初始化。
+  // cst816t.begin();
 
   lv_init();
   if (!allocate_lvgl_draw_buffer())

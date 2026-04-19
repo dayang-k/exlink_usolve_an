@@ -7,6 +7,8 @@ extern int mcp4107_target_value;
 static int32_t touch_start_x;
 static int32_t touch_start_y;
 static uint32_t last_back_navigation_time = 0;
+static bool back_navigation_pending = false;
+static bool main_menu_reset_pending = false;
 
 int i = 0;
 static bool servo_control_syncing = false;
@@ -140,6 +142,54 @@ static bool can_process_back_navigation(void)
 
     last_back_navigation_time = now;
     return true;
+}
+
+static void back_navigation_async_cb(void *user_data)
+{
+    LV_UNUSED(user_data);
+    back_navigation_pending = false;
+    ui_Screen1_screen_init();
+}
+
+static void finish_back_navigation(void)
+{
+    sync_persistent_inputs_from_ui();
+    save_persistent_settings();
+
+    if (!back_navigation_pending)
+    {
+        back_navigation_pending = true;
+        lv_async_call(back_navigation_async_cb, NULL);
+    }
+}
+
+static void main_menu_reset_async_cb(void *user_data)
+{
+    LV_UNUSED(user_data);
+    main_menu_reset_pending = false;
+
+    if (panel == NULL || slider == NULL || btn1 == NULL)
+    {
+        return;
+    }
+    if (!lv_obj_is_valid(panel) || !lv_obj_is_valid(slider) || !lv_obj_is_valid(btn1))
+    {
+        return;
+    }
+
+    menu_selected_index = 1;
+    menu_saved_scroll_y = 0;
+
+    menu_slider_syncing = true;
+    lv_slider_set_value(slider, lv_slider_get_max_value(slider), LV_ANIM_OFF);
+    menu_slider_syncing = false;
+
+    lv_obj_update_layout(panel);
+    if (group != NULL)
+    {
+        lv_group_focus_obj(btn1);
+    }
+    lv_obj_scroll_to_y(panel, 0, LV_ANIM_OFF);
 }
 
 void anim_cb1(void *obj, int32_t v)
@@ -1008,6 +1058,19 @@ void slider_event_cb(lv_event_t *e)
     }
 }
 
+void main_menu_longpress_event_handler(lv_event_t *e)
+{
+    LV_UNUSED(e);
+
+    if (main_menu_reset_pending)
+    {
+        return;
+    }
+
+    main_menu_reset_pending = true;
+    lv_async_call(main_menu_reset_async_cb, NULL);
+}
+
 void event_handler_back(lv_event_t *e)
 {
     lv_event_code_t code = lv_event_get_code(e);
@@ -1093,9 +1156,7 @@ void event_handler_back(lv_event_t *e)
                     lv_timer_del(FRE_label_update_timer); // 删除定时器1
                     FRE_label_update_timer = NULL;        // 清空指针以避免悬空指针
                 }
-                sync_persistent_inputs_from_ui();
-                save_persistent_settings();
-                ui_Screen1_screen_init();
+                finish_back_navigation();
             }
         }
     }
@@ -1169,7 +1230,5 @@ void longpress_event_handler_back(lv_event_t *e)
         lv_timer_del(FRE_label_update_timer); // 删除定时器1
         FRE_label_update_timer = NULL;        // 清空指针以避免悬空指针
     }
-    sync_persistent_inputs_from_ui();
-    save_persistent_settings();
-    ui_Screen1_screen_init();
+    finish_back_navigation();
 }
